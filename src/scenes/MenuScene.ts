@@ -18,5 +18,7 @@ export class MenuScene extends Scene {
             })
             .setOrigin(0.5);
         addButton(this, 760, 'Play', () => this.scene.start(SceneKeys.Game));
+        // TEMPORARY: removed from production builds in Prompt 6.
+        addButton(this, 900, 'Test gestures', () => this.scene.start(SceneKeys.InputTest));
     }
 }

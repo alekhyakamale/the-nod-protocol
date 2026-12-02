@@ -7,13 +7,17 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite --config vite/config.dev.mjs",
+    "dev:phone": "vite --config vite/config.dev.mjs --host",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "build": "tsc --noEmit && vite build --config vite/config.prod.mjs",
     "preview": "vite preview --config vite/config.prod.mjs"
   },
   "devDependencies": {
     "typescript": "~5.7.2",
-    "vite": "^6.3.1"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "phaser": "4.0.0",

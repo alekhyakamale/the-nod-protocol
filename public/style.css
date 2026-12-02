@@ -1,14 +1,37 @@
 html,
-body {
+body,
+#game-container {
     margin: 0;
     padding: 0;
-    width: 100%;
+    /* Stop browser gestures that fight swipes and long presses. */
+    touch-action: none;              /* no scrolling, pinch or double-tap zoom */
+    overscroll-behavior: none;       /* no pull-to-refresh or scroll chaining */
+    user-select: none;               /* no text selection */
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;     /* no iOS long-press callout */
+    -webkit-tap-highlight-color: transparent;
+}
+
+html {
     height: 100%;
-    overflow: hidden;
     background-color: #0f0f1a;
 }
 
+body {
+    /* Fixed so iOS Safari can't rubber-band scroll the page. */
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+    background-color: #0f0f1a;
+    /* Keep the game out from under the notch, Dynamic Island and home indicator. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+        env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Phaser's Scale.FIT sizes the canvas to this box, which is the safe area. */
 #game-container {
     width: 100%;
     height: 100%;
+    overflow: hidden;
 }

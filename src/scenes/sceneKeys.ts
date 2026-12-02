@@ -3,6 +3,7 @@ export const SceneKeys = {
     Menu: 'MenuScene',
     Game: 'GameScene',
     GameOver: 'GameOverScene',
+    InputTest: 'InputTestScene',
 } as const;
 
 export const GAME_WIDTH = 720;
