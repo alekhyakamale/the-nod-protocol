@@ -1,0 +1,35 @@
+# Bro Nod: project rules
+
+A mobile-first portrait endless runner about the unwritten rules of the bro nod, built with Phaser 4, TypeScript and Vite.
+
+## Standing rules
+
+- `docs/GAME_SPEC.md` is the source of truth for the game. Ask before deviating from it.
+- TypeScript strict mode. No `any`, no `@ts-ignore` / `@ts-expect-error`.
+- Small, named functions. Keep files under ~200 lines. No giant `update()` loops.
+- Game rules live in `src/data/nodRules.ts` as data, never hardcoded in scenes.
+- Ask before adding any new npm dependency.
+- After each task, list the files changed and explain the change in 5 bullets or fewer.
+
+## Phaser version
+
+- This project uses **Phaser 4** (see `package.json`). Use only Phaser 4 APIs.
+- Many examples online are Phaser 3. When unsure whether an API exists or has changed, check `node_modules/phaser/types/phaser.d.ts`.
+- Never use Phaser 2 / Phaser CE APIs.
+
+## Layout
+
+- `src/main.ts`: game config only (720x1280 portrait, `Scale.FIT`, centred).
+- `src/scenes/`: `BootScene`, `MenuScene`, `GameScene`, `GameOverScene`, plus `sceneKeys.ts` (scene keys and canvas size) and `ui.ts` (shared placeholder title/button helpers).
+- `src/data/nodRules.ts`: encounter rules and captions.
+- `src/types.ts`: shared types (`NodAction`, `ExpectedAction`, `NodRule`).
+- `src/input/`: gesture and keyboard input; emits one `NodAction` type.
+- `src/systems/`: game systems (spawning, scoring, lives, difficulty, storage...).
+- `docs/PROMPT_PACK.md`: the step-by-step build plan.
+
+## Commands
+
+- `npm run dev`: dev server on http://localhost:8080
+- `npm run typecheck`: `tsc --noEmit`
+- `npm run build`: typecheck, then production build into `dist/`
+- `npm run preview`: serve the production build
