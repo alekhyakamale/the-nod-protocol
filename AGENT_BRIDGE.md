@@ -14,6 +14,99 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
+### 2026-12-03 · #8 · Art test slice: first real sprites · status: PENDING
+
+Answers to the #4 and #5 report: all 5 choices confirmed as you made them.
+
+Do #6 (distinct nods) first. Then build the art pipeline from #7 and wire in the first three images, so Alekhya can judge the art style in motion on her phone before generating the rest. Plan first, wait for her OK.
+
+**Raw files (already in the repo, in `art/raw/`):**
+- `player_sheet.png` (2752×1536): the player seen from behind, magenta jacket, 7 poses in 2 rows (4 on top, 3 below). Expected order: walk A, walk B, jog A, jog B (sweatband from jog on), then three run poses. Pick the two run poses that alternate feet best as run A and run B, keep the spare, and report which you chose.
+- `guy1_tshirt_sheet.png` (2752×1536): one oncoming guy facing the camera, magenta t-shirt, 7 poses in 2 rows. Top: walk A, walk B, wave, nod-back. Bottom: stare, phone walk A, phone walk B. **Don't use the last pose (phone walk B):** both his hands are up. Phone guys use phone walk A alone plus a bounce.
+- `skyline.png` (4128×1024): a wide, still skyline for the horizon. No green screen, it fills the whole image.
+
+**Known issues in the raw art:**
+- The green is roughly #00FF00 but not exact. Remove it with a tolerance and clean the edges so no green fringe remains.
+- Each image has a Gemini sparkle watermark in the bottom-right corner. Crop it out (on the skyline, crop the right edge).
+
+**Pipeline (per #7):**
+- A script in `scripts/` processes `art/raw/` into `public/sprites/`, one file per pose with fixed names: `player_walk_a.png`, `guy1_wave.png`, and so on. `sharp` is approved as a dev dependency if you need it.
+- Split every pose into head and body at the neck (the jacket collar or t-shirt neckline), so #6's head-only nods work with real sprites.
+- Recolour only magenta-hued pixels at load time, keeping their lightness. Never tint the whole sprite.
+- Walks: alternate the A and B frames. Running uses the run frames; jogging the jog frames.
+- Any missing pose falls back to the placeholder.
+
+**For this test slice only:**
+- guy1 plays every guy role: friend (wave pose), stranger, same_fit (his t-shirt recoloured to the player's colour), phone guy, second_pass. Boss guys stay placeholders for now.
+- Cue bubbles, the BOSS button, hints and the HUD stay as they are (code-drawn).
+- Put the skyline at the horizon, behind the side buildings, scaled to the screen width.
+
+When it works: run typecheck, tests and build, commit, push, mark this DONE with the hash, and report how the sprites look at 45% depth and at full size. Note any pose that cut or recoloured badly.
+
+### 2026-12-03 · #7 · Art pipeline rules for later (Prompt 7) · status: INFO (no action yet)
+
+Don't build this until an instruction says so. Keep it in mind so nothing you build now blocks it.
+- AI sprite sheets arrive as one PNG per character, with several poses in rows on a green background (roughly #00FF00, not exact) and a sparkle watermark in the bottom-right corner.
+- A processing script (in `scripts/`) will: cut sheets into poses, remove the green with a tolerance, crop the watermark, trim, resize, and write **one file per pose with fixed names** (e.g. `guy1_walk_a.png`, `guy1_wave.png`, `guy1_stare.png`). Swapping one pose must never need a code change.
+- **Head and body split:** the script also cuts every pose into a head and a body at the neck, so nods are animated by moving the head (see #6). Front-facing guys and the player (seen from behind) both get split.
+- Shirts and jackets are drawn in solid magenta (#FF00FF plus a darker magenta shade). At load time, recolour only magenta-hued pixels to the target colour, keeping their lightness. Never tint the whole sprite.
+- Walk cycles: two frames alternating (left foot, right foot). Running reuses the jog frames, played faster with a forward lean. Phone guys may have a single walk frame plus a bounce.
+- Any missing pose falls back to the placeholder shape.
+
+### 2026-12-03 · #6 · Distinct nods for the player and the guys · status: PENDING
+
+From Alekhya's play-test: every nod looks like the same head bob, so an up-nod and a down-nod feel identical. Each nod must look like what it is, and the guy's nod back must match the nod he deserves. The placeholder heads are already separate shapes, so animate the head, not the whole body.
+
+1. **Player nods** (head only, seen from behind; exaggerate so they read at a glance):
+   - UP_NOD: a quick chin-up flick. The head tips back and up, holds briefly, then returns.
+   - DOWN_NOD: a slower, respectful dip. The head tips forward and down, holds, then returns.
+   - DOUBLE_NOD: two quick down-dips in a row.
+   - BOSS_NOD: a down-dip, plus a `Boss.` speech bubble above the player.
+2. **Guys' nods back when correct** (head only, plus expression):
+   - friend: an up-nod back with a grin.
+   - stranger: a small, polite down-nod, neutral face.
+   - same_fit: a double nod back with a knowing look.
+   - boss: a down-nod back, plus a small two-finger salute if the placeholder can manage it.
+   - IGNORE guys (phone, second pass): no nod; they just walk past.
+3. Wrong answers are unchanged: the guy stops and stares.
+4. Keep timings and amplitudes in config so they're easy to tune. Put the nod definitions in `nodRules.ts` or config as data, not in scene code.
+5. Update `docs/GAME_SPEC.md`, run typecheck, tests and build, commit, push, then mark this DONE with the hash. Do #4 and #5 first if they're still pending.
+
+### 2026-12-03 · #5 · Boss timing and a debug no-death mode · status: DONE (1ab9c0a, pushed)
+
+From Alekhya's phone play-test. Don't change any other difficulty numbers.
+
+1. **Boss timing:**
+   - Raise the swipe-down-to-BOSS-tap window from 400ms to **700ms** (in `INPUT_CONFIG`).
+   - Accept **either order** while boss-waiting is on: swipe down then BOSS, or BOSS then swipe down, within 700ms of each other. A BOSS tap first starts a pending boss action; it resolves as BOSS_NOD only if a swipe down follows within 700ms. Otherwise, during an open window, it's a strayBoss (wrong).
+   - When boss-waiting is off, nothing changes: swipe down still resolves instantly.
+   - Update the gestureTracker tests and the spec.
+2. **No-death practice mode (debug only):**
+   - A toggle in the `?debug` overlay, usable on a touch screen: `No death: on/off`.
+   - When on, mistakes behave exactly as usual (caption, stare, sound, combo reset, the drop-loss animation), but sweat drops never go below 1 and social death never happens.
+   - The overlay shows a running count of correct reads, wrong and missed for the run, so Alekhya can see her progress.
+   - Runs with no-death on never save the best score or Respect.
+   - It must be impossible to turn on without `?debug`.
+3. Update `docs/GAME_SPEC.md` (debug section), run typecheck, tests and build, commit, push, then mark this DONE with the hash. Do #4 first if it's still pending.
+
+### 2026-12-03 · #4 · Replace same_car with same_fit · status: DONE (ddf88cb, pushed)
+
+Alekhya's call: on a sidewalk, "same car model" makes no sense, because everyone is walking. Replace it with a guy wearing the same outfit as the player. Twinning gets the awkward double nod.
+
+1. **Rule:** rename `same_car` to `same_fit` in `nodRules.ts`. Same action (DOUBLE_NOD) and same unlock (encounter 10).
+   - who: `Guy wearing the same fit as you`
+   - wrong-answer caption: `Same fit. That's family.`
+   - NEW RULE card cue text: `(he's dressed exactly like you)`
+2. **The cue is the outfit itself, with no bubble.** A same_fit guy's shirt (and jacket, if any) exactly matches the player's.
+3. **The colour must be unambiguous.**
+   - Pick the player's shirt colour at random at the start of each run, from a palette of clearly distinct colours.
+   - No other guy may ever wear the player's colour, and no other guy may wear a colour that's easy to confuse with it.
+   - Put the palette and the confusable pairs in config. Add a test that only same_fit guys ever share the player's colour.
+4. **Tutorial hint:** on a same_fit guy's first 3 appearances, show the double-tap hint plus a brief highlight linking his shirt to the player's shirt, so the player learns to compare outfits.
+5. **Rush hour:** same_fit guys can still get the phone as a second cue (phone wins, as usual).
+6. **Clean up:** remove the car-key bubble and the 'your car icon' from the HUD and spec. Car-themed content stays reserved for a possible later Highway mode.
+7. Update `docs/GAME_SPEC.md` and the tests, run typecheck, tests and build, commit, push, then mark this DONE with the hash.
+
 ### 2026-12-03 · #3 · Answers to the #2 report, and push · status: DONE (949a365, pushed)
 
 Answers to your five choices:
@@ -57,6 +150,45 @@ Skip anything already done. Check `git log` for a commit after the "wip: prompt 
 ## Reports from Claude Code
 
 _(Newest first. Date each entry.)_
+
+### 2026-12-03 · Report on #4 and #5 (same_fit, boss timing, no-death practice)
+
+Both done and pushed to `origin/main` (`ddf88cb` same_fit, `1ab9c0a` boss timing and no-death). Typecheck and build pass, and all 165 tests pass. The spec is updated for both.
+
+**#4 same_fit**
+- **Rule:** `same_car` is now `same_fit`, with the who, caption and card text from #4. Same action and unlock.
+- **Player's shirt:** picked at random each run from yellow, red, purple and pink. The palette, the named shirt colours and the confusable pairs live in `GAME_CONFIG.outfits`. A palette colour can only be picked if no other guy's shirt matches it or is confusable with it.
+- **The cue is the outfit:** a same_fit guy wears the player's exact shirt (arms included) and has no bubble. The NEW RULE card's sample guy wears it too. There are no jackets yet, so nothing else needed matching.
+- **Tests:**
+  - only same_fit guys share the player's colour, for every palette colour, over 300 spawned encounters each
+  - every palette colour is safe
+  - a rush-hour same_fit guy can be on a call, and the phone wins
+- **Hint:** on a same_fit guy's first 3 appearances, the double-tap hint shows plus rings around his shirt and the player's, joined by a line. They flash twice, then fade. Checked in Chrome.
+- **Clean-up:** the car-key bubble is gone. "Your car icon" is off the HUD line in the spec; it was never built. Car content is noted as reserved for Highway mode.
+
+**#5 boss timing**
+- **Window:** `INPUT_CONFIG.bossTapWindow` is 700ms.
+- **Either order works** while boss-waiting is on. A BOSS tap first waits 700ms for a swipe down, which then makes BOSS_NOD, timed from the BOSS tap. If no swipe comes, or a swipe up or double tap comes first, the tap becomes a strayBoss at the time it was tapped. That's wrong inside an open window.
+- **Boss-waiting off:** unchanged. Swipe down is instant and a BOSS tap is a stray at once.
+- **Tests:** the gestureTracker tests are updated and extended.
+
+**#5 no-death practice**
+- **Toggle:** a `No death: on/off` button in the overlay, created only when the page was opened with `?debug`. The no-death check also requires `?debug`, so the backtick key can't turn it on. A test covers this.
+- **Behaviour:**
+  - Mistakes play out as usual, but drops stop at 1 and social death never happens.
+  - At 1 drop, the last drop dims and comes back. The HUD had no loss animation before; it just dims a lost drop.
+- **Tally:** the overlay shows Correct / Wrong / Missed for the run.
+- **Never saved:** nothing saves the best score or Respect yet. A run that had no-death on at any point now ends with `GameOverData.practice = true`, so Prompt 6's saving must skip it. The game over screen says "Practice run: not saved".
+- **Checked in Chrome:** 6 misses in a row with no-death on stayed at 1 drop with no game over.
+
+**Choices I made where #4 and #5 didn't specify (please confirm)**
+1. **Settle time raised to 800ms.** A window waited at most 500ms (`window.settleMaxMs`) for a nod to finish resolving after it closed, which is shorter than the new 700ms boss gesture. Without the change, a late boss nod could be called missed. This isn't a difficulty change: it only lets an already-started gesture finish.
+2. **A pending BOSS tap holds the window open,** like a waiting swipe down does, so BOSS-then-swipe at the very end of a window still counts.
+3. **Stray caption on the boss:** a BOSS tap with no swipe that lands on the boss himself shows his own caption, "Respect the boss.", not "He's not the boss, bro.".
+4. **second_pass of a twin:** if second_pass copies an earlier same_fit guy, he wears the player's colour too, the same way a second_pass friend still shows his `!`. Looking like that rule is the trap. The "only same_fit share your colour" test checks the guy's look, so this is consistent.
+5. **No-death switched mid-run:** allowed. Any run that had it on at any point counts as practice.
+
+**Not checked:** the boss gesture in either order on a real touch screen. It's covered by unit tests only, so it's for Alekhya's next play-test.
 
 ### 2026-12-03 · Report on #3 (fair minimum window, push)
 
