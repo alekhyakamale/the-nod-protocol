@@ -7,7 +7,7 @@ const WINDOW = { opensAt: 1000, closesAt: 2400 };
 const RULE_ACTIONS: Readonly<Record<NodRuleId, ExpectedAction>> = {
     stranger: 'DOWN_NOD',
     friend: 'UP_NOD',
-    same_car: 'DOUBLE_NOD',
+    same_fit: 'DOUBLE_NOD',
     boss: 'BOSS_NOD',
     phone_call: 'IGNORE',
     together: 'UP_NOD',

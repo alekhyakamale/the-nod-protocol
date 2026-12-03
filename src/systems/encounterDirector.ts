@@ -9,6 +9,7 @@ import { EncounterSpawner, type EncounterGroup } from './encounterSpawner';
 import { EncounterTimeline } from './encounterTimeline';
 import { LiveGroup } from './liveGroup';
 import { OutcomeReporter, type OutcomeEvents } from './outcomeReporter';
+import type { ShirtName } from './outfits';
 import { approachSpeed, openDepth } from './windowDepth';
 import type { WorldScroller } from './worldScroller';
 
@@ -55,7 +56,8 @@ export class EncounterDirector {
         private readonly scene: Scene,
         private readonly scroller: WorldScroller,
         private readonly events: DirectorEvents,
-        firstEncounter = 1,
+        firstEncounter: number,
+        private readonly playerShirt: ShirtName,
     ) {
         this.spawner = new EncounterSpawner(Math.random, firstEncounter);
         this.cards = new CardGate(firstEncounter);
@@ -147,7 +149,7 @@ export class EncounterDirector {
         const travel = ((GAME_CONFIG.view.farZ - openDepth(group.windowSeconds, speed)) / approachSpeed(speed)) * 1000;
         if (!this.timeline.spawnDue(now, travel, group.gapBefore * 1000)) return;
         if (this.cards.holds(group.number, this.openGroup(now) !== undefined, (cards, done) => this.pauseFor(cards, done))) return;
-        const guys = group.guys.map((spawned) => new Guy(this.scene, spawned, GAME_CONFIG.view.farZ));
+        const guys = group.guys.map((spawned) => new Guy(this.scene, spawned, GAME_CONFIG.view.farZ, this.playerShirt));
         guys.forEach((guy) => this.scroller.addGuy(guy));
         this.groups.push(new LiveGroup(group, guys));
         this.timeline.spawned(group.number, now, travel, group.windowSeconds * 1000, group.gapBefore * 1000);

@@ -12,6 +12,7 @@ import { difficultyAt } from '../systems/difficulty';
 import type { PickedCaption } from '../systems/encounterCaption';
 import { EncounterDirector } from '../systems/encounterDirector';
 import { LivesSystem } from '../systems/livesSystem';
+import { pickPlayerShirt } from '../systems/outfits';
 import { ScoreSystem } from '../systems/scoreSystem';
 import { availableRules } from '../systems/unlocks';
 import { WorldScroller } from '../systems/worldScroller';
@@ -50,7 +51,7 @@ export class GameScene extends Scene {
         this.score = new ScoreSystem();
         this.captions = new CaptionPopups();
         this.scroller = new WorldScroller(this);
-        this.player = new Player(this);
+        this.player = new Player(this, pickPlayerShirt(Math.random));
         this.hud = new Hud(this);
         const firstEncounter = debugState.enabled ? debugState.startEncounter : 1;
         this.debug = new DebugOverlay(this, () => this.scene.restart());
@@ -58,7 +59,7 @@ export class GameScene extends Scene {
         this.progress = new RunProgress(this, this.scroller, this.player, input, firstEncounter);
         input.ignorePointersIn(this.debug);
         input.ignorePointersIn(this.progress.card);
-        this.director = new EncounterDirector(this, this.scroller, this.directorEvents(), firstEncounter);
+        this.director = new EncounterDirector(this, this.scroller, this.directorEvents(), firstEncounter, this.player.shirt);
         this.refreshHud();
     }
 

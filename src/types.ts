@@ -10,7 +10,7 @@ export type ExpectedAction = NodAction | 'IGNORE';
 export type NodRuleId =
     | 'stranger'
     | 'friend'
-    | 'same_car'
+    | 'same_fit'
     | 'boss'
     | 'phone_call'
     | 'together'
@@ -36,6 +36,8 @@ export interface NodRule {
     unlocksAt: number;
     /** Tutorial hint for his first appearances in a run (IGNORE rules: 'let_pass'). */
     hint?: HintKind;
+    /** His cue is his outfit: his hint also links his shirt to the player's (same_fit). */
+    hintsOutfit?: boolean;
     /** A pro tip rather than a new rule: its card shows this text (the 'together' rule). */
     proTip?: string;
 }

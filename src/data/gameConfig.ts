@@ -103,6 +103,30 @@ export const GAME_CONFIG = {
         /** Depth at which a bumping guy hits the player's shoulder. */
         bumpAtZ: 1.08,
     },
+    /** Shirt colours. Guys' rule shirts are named in guyLooks.ts; same_fit guys wear the player's. */
+    outfits: {
+        shirts: {
+            grey: 0x8d8d99,
+            silver: 0xa8a8b8,
+            teal: 0x2a9d8f,
+            navy: 0x1d3557,
+            yellow: 0xffd166,
+            red: 0xe63946,
+            purple: 0x9b5de5,
+            pink: 0xff70a6,
+        },
+        /** The player's shirt is picked from these at the start of each run. */
+        playerPalette: ['yellow', 'red', 'purple', 'pink'],
+        /**
+         * Pairs that are easy to confuse. The player's colour is never one a non-twin guy wears or one
+         * confusable with it (grey/silver is the phone guy's trap and stays on purpose).
+         */
+        confusable: [
+            ['grey', 'silver'],
+            ['red', 'pink'],
+            ['teal', 'navy'],
+        ],
+    },
     tutorial: {
         /** Hints show on each rule's first this-many appearances in a run. */
         hintedAppearances: 3,

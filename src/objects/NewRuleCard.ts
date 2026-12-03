@@ -1,6 +1,7 @@
 import { Input, Scenes, type GameObjects, type Scene } from 'phaser';
 import { ruleById } from '../data/nodRules';
 import { GAME_HEIGHT, GAME_WIDTH } from '../scenes/sceneKeys';
+import type { ShirtName } from '../systems/outfits';
 import type { NodRule } from '../types';
 import { Guy } from './Guy';
 import { randomIdentity } from './guyLooks';
@@ -20,7 +21,10 @@ export class NewRuleCard {
     private tapStarted = false;
 
     /** Closes on pointer UP: the touch started while the card was up, so nod input never tracked it. */
-    constructor(private readonly scene: Scene) {
+    constructor(
+        private readonly scene: Scene,
+        private readonly playerShirt: ShirtName,
+    ) {
         scene.input.on(Input.Events.POINTER_DOWN, this.handleDown, this);
         scene.input.on(Input.Events.POINTER_UP, this.handleUp, this);
         window.addEventListener('keydown', this.handleKey);
@@ -61,7 +65,7 @@ export class NewRuleCard {
     /** A still sample of the guy, standing on the card. */
     private sampleGuy(rule: NodRule, x: number, feetY: number): Guy {
         const lookRule = rule.id === 'second_pass' ? 'stranger' : rule.id;
-        const guy = new Guy(this.scene, { rule: ruleById(lookRule), laneX: 0, appearance: { lookRule, identity: randomIdentity(Math.random), onPhone: false } }, 1);
+        const guy = new Guy(this.scene, { rule: ruleById(lookRule), laneX: 0, appearance: { lookRule, identity: randomIdentity(Math.random), onPhone: false } }, 1, this.playerShirt);
         guy.place(x, feetY, 0.6, DEPTH + 1, 1, 'walk'); // small enough that his cue bubble clears the title
         guy.container.setDepth(DEPTH + 1);
         return guy;

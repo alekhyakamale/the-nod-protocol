@@ -3,9 +3,10 @@ import { GAME_CONFIG } from '../data/gameConfig';
 import { GAME_WIDTH } from '../scenes/sceneKeys';
 import { PLAYER_DEPTH } from '../systems/passing';
 import type { NodDirection, Pace } from '../types';
+import { shirtColor, type ShirtName } from '../systems/outfits';
 import { TROUSERS } from './guyLooks';
 
-const SHIRT = 0xffd166;
+const CHEST_Y = -170;
 const HAIR = 0x3d2b1f;
 const NECK = 0xc68e50;
 const HEAD_Y = -268;
@@ -26,16 +27,21 @@ export class Player {
     private walkTweens: Tweens.Tween[] = [];
     private sweatTimer: Time.TimerEvent | null = null;
 
-    constructor(private readonly scene: Scene) {
+    /** shirt: picked at the start of each run; same_fit guys wear the same one. */
+    constructor(
+        private readonly scene: Scene,
+        readonly shirt: ShirtName,
+    ) {
         const add = scene.add;
+        const color = shirtColor(shirt);
         this.sweatband = add.rectangle(0, -8, 92, 14, 0xef476f).setVisible(false);
         this.head = add.container(0, HEAD_Y, [add.rectangle(0, 30, 34, 30, NECK), add.circle(0, 0, 44, HAIR), this.sweatband]);
-        this.arms = [add.rectangle(-70, -219, 24, 108, SHIRT).setOrigin(0.5, 0), add.rectangle(70, -219, 24, 108, SHIRT).setOrigin(0.5, 0)];
+        this.arms = [add.rectangle(-70, -219, 24, 108, color).setOrigin(0.5, 0), add.rectangle(70, -219, 24, 108, color).setOrigin(0.5, 0)];
         this.body = add.container(GAME_WIDTH / 2, GROUND_Y, [
             add.rectangle(-22, -55, 34, 110, TROUSERS),
             add.rectangle(22, -55, 34, 110, TROUSERS),
             ...this.arms,
-            add.rectangle(0, -170, 116, 130, SHIRT),
+            add.rectangle(0, CHEST_Y, 116, 130, color),
             this.head,
         ]);
         this.body.setDepth(PLAYER_DEPTH);
@@ -54,6 +60,11 @@ export class Player {
         });
         this.sweatband.setVisible(pace !== 'walk');
         if (pace === 'run') this.sweatTimer = this.scene.time.addEvent({ delay: 280, loop: true, callback: () => this.flickSweat() });
+    }
+
+    /** Centre of his shirt on screen (for the same_fit hint). */
+    chest(): { x: number; y: number } {
+        return { x: this.body.x, y: GROUND_Y + CHEST_Y };
     }
 
     /** Plays at once on nodStart, before the action resolves. Seen from behind the head tips back or dips. */

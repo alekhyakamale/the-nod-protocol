@@ -40,7 +40,7 @@ describe('projection', () => {
 describe('EncounterSpawner', () => {
     it('unlocks rules at their encounter numbers, never the together shape', () => {
         expect(availableRules(9).map((r) => r.id)).toEqual(['stranger', 'friend']);
-        expect(availableRules(10).map((r) => r.id)).toContain('same_car');
+        expect(availableRules(10).map((r) => r.id)).toContain('same_fit');
         expect(availableRules(19).map((r) => r.id)).not.toContain('boss');
         expect(availableRules(20).map((r) => r.id)).toContain('boss');
         expect(availableRules(80).map((r) => r.id)).not.toContain('together');
@@ -146,11 +146,11 @@ describe('EncounterSpawner', () => {
     });
 
     it('a newly unlocked rule is boosted for 5 encounters', () => {
-        /** Share of same_car guys at this encounter, over many runs started there. */
+        /** Share of same_fit guys at this encounter, over many runs started there. */
         const share = (encounter: number): number => {
             const random = seeded(encounter);
             const runs = Array.from({ length: 600 }, () => new EncounterSpawner(random, encounter).next());
-            return runs.filter((group) => group.guys[0]?.rule.id === 'same_car').length / runs.length;
+            return runs.filter((group) => group.guys[0]?.rule.id === 'same_fit').length / runs.length;
         };
         expect(share(10)).toBeGreaterThan(0.5); // 3 of 5 weight at unlock
         expect(share(15)).toBeLessThan(0.45); // 1 of 3 after the boost

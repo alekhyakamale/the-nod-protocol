@@ -32,7 +32,7 @@ export class RunProgress {
         private readonly input: NodInput,
         firstEncounter: number,
     ) {
-        this.card = new NewRuleCard(scene);
+        this.card = new NewRuleCard(scene, player.shirt);
         this.hints = new GestureHint(scene);
         const start = difficultyAt(firstEncounter);
         this.pace = start.pace;
@@ -66,6 +66,7 @@ export class RunProgress {
     onWindowOpened(guys: readonly Guy[]): void {
         const kinds = guys.map((guy) => this.hintOf.get(guy)).filter((kind): kind is HintKind => kind !== undefined);
         if (kinds.length > 0) this.hints.show(kinds);
+        guys.filter((guy) => this.hintOf.has(guy) && guy.rule.hintsOutfit).forEach((guy) => this.hints.linkOutfits(guy.chest(), this.player.chest()));
     }
 
     onWindowClosed(guys: readonly Guy[]): void {

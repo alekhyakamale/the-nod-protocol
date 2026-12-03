@@ -5,18 +5,21 @@ const INK = 0x111111;
 const HEAD_RADIUS = 40;
 export const HEAD_Y = -262;
 
-/** Legs, shirt and arms (one waving, or raised to the phone at his ear). Drawn at scale 1, feet at 0,0. */
-export function buildBody(scene: Scene, look: GuyLook, identity: GuyIdentity, onPhone: boolean): GameObjects.GameObject[] {
+/** Chest centre of his shirt, at scale 1 (feet at 0,0). */
+export const CHEST_Y = -165;
+
+/** Legs, shirt (in the given colour) and arms (one waving, or raised to the phone at his ear). Drawn at scale 1, feet at 0,0. */
+export function buildBody(scene: Scene, look: GuyLook, identity: GuyIdentity, onPhone: boolean, shirt: number): GameObjects.GameObject[] {
     const add = scene.add;
     const parts: GameObjects.GameObject[] = [
         add.rectangle(-20, -55, 30, 110, TROUSERS),
         add.rectangle(20, -55, 30, 110, TROUSERS),
-        add.rectangle(0, -165, 100, 120, look.shirt),
-        add.rectangle(-62, -160, 22, 100, look.shirt),
+        add.rectangle(0, CHEST_Y, 100, 120, shirt),
+        add.rectangle(-62, -160, 22, 100, shirt),
     ];
-    if (onPhone || look.phone) parts.push(phoneArm(scene, look.shirt, identity.skin));
-    else if (look.waves) parts.push(wavingArm(scene, look.shirt));
-    else parts.push(add.rectangle(62, -160, 22, 100, look.shirt));
+    if (onPhone || look.phone) parts.push(phoneArm(scene, shirt, identity.skin));
+    else if (look.waves) parts.push(wavingArm(scene, shirt));
+    else parts.push(add.rectangle(62, -160, 22, 100, shirt));
     return parts;
 }
 

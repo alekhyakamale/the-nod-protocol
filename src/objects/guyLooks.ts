@@ -1,3 +1,4 @@
+import type { ShirtName } from '../systems/outfits';
 import type { NodRuleId } from '../types';
 
 /** A cue shown in a bubble above his head: an emoji, or (with color) a bold symbol like the friend's !. */
@@ -8,7 +9,8 @@ export interface CueIcon {
 
 /** Placeholder look for each rule, so the player can read who a guy is. Art, not rules. */
 export interface GuyLook {
-    shirt: number;
+    /** A named shirt colour, or 'yours': the player's shirt this run (same_fit; the outfit is his cue). */
+    shirt: ShirtName | 'yours';
     /** His cue, in a bubble above his head. */
     cue?: CueIcon;
     cap?: number;
@@ -23,13 +25,13 @@ export interface GuyLook {
 const FRIEND_CUE: CueIcon = { text: '!', color: '#3ddc84' };
 
 export const GUY_LOOKS: Readonly<Record<NodRuleId, GuyLook>> = {
-    stranger: { shirt: 0x8d8d99 },
-    friend: { shirt: 0x2a9d8f, cue: FRIEND_CUE, waves: true },
-    same_car: { shirt: 0xe76f51, cue: { text: '🔑' } },
-    boss: { shirt: 0x1d3557, cap: 0x1d3557, cue: { text: '🛡️' } },
-    phone_call: { shirt: 0xa8a8b8, phone: true },
-    together: { shirt: 0x2a9d8f, cue: FRIEND_CUE, waves: true },
-    second_pass: { shirt: 0x8d8d99 },
+    stranger: { shirt: 'grey' },
+    friend: { shirt: 'teal', cue: FRIEND_CUE, waves: true },
+    same_fit: { shirt: 'yours' },
+    boss: { shirt: 'navy', cap: 0x1d3557, cue: { text: '🛡️' } },
+    phone_call: { shirt: 'silver', phone: true },
+    together: { shirt: 'teal', cue: FRIEND_CUE, waves: true },
+    second_pass: { shirt: 'grey' },
 };
 
 export const TROUSERS = 0x2b2d42;

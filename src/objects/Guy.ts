@@ -4,7 +4,8 @@ import type { SpawnedGuy } from '../systems/encounterSpawner';
 import { laneAt, type PassPlan } from '../systems/passing';
 import type { NodRule, Pace } from '../types';
 import { BUBBLE_HEIGHT, bubbleScaleFor, buildCueBubbles, cuesFor } from './cueBubbles';
-import { buildBody, buildHead, HEAD_Y } from './guyBody';
+import { lookShirtColor, type ShirtName } from '../systems/outfits';
+import { buildBody, buildHead, CHEST_Y, HEAD_Y } from './guyBody';
 import { GuyFace } from './guyFace';
 import { GUY_LOOKS, type GuyAppearance } from './guyLooks';
 
@@ -48,10 +49,12 @@ export class Guy {
     /** Hit by a wrong nod: he keeps staring at the player until he has walked past. */
     private eyesLocked = false;
 
+    /** playerShirt: the player's shirt this run (a same_fit guy wears it). */
     constructor(
         private readonly scene: Scene,
         spawned: SpawnedGuy,
         public z: number,
+        playerShirt: ShirtName,
     ) {
         this.rule = spawned.rule;
         this.appearance = spawned.appearance;
@@ -62,7 +65,7 @@ export class Guy {
         this.head = buildHead(scene, look, identity, onPhone, this.face.parts);
         this.ring = scene.add.ellipse(0, 0, 190, 54, RING_COLOR, 0.3).setStrokeStyle(5, RING_COLOR, 0.85).setVisible(false);
         this.bubbles = buildCueBubbles(scene, cuesFor(look, onPhone), BUBBLES_Y);
-        const body = buildBody(scene, look, identity, onPhone);
+        const body = buildBody(scene, look, identity, onPhone, lookShirtColor(look, playerShirt));
         this.container = scene.add.container(0, 0, [this.ring, ...body, this.head, ...(this.bubbles ? [this.bubbles] : [])]);
     }
 
@@ -110,6 +113,12 @@ export class Guy {
         const c = this.container;
         const top = this.bubbles ? BUBBLES_Y - BUBBLE_HEIGHT * this.bubbles.scaleY : HEAD_Y - 60;
         return { x: c.x, y: c.y + top * c.scaleY };
+    }
+
+    /** Centre of his shirt in screen space, and his current scale (for the same_fit hint). */
+    chest(): { x: number; y: number; scale: number } {
+        const c = this.container;
+        return { x: c.x, y: c.y + CHEST_Y * c.scaleY, scale: c.scaleY };
     }
 
     /** His decision window opened: eyes snap to the player and the ring appears. */

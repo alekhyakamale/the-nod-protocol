@@ -18,14 +18,25 @@ Tagline: Who leaked this to the ladies?
 ## Core loop
 - Each oncoming guy shows a visual cue (outfit, plus an icon) that tells
   you which rule applies to him.
-- Cue bubbles: every icon cue (the friend's green !, the car key, the
-  boss's shield, the phone) shows in a bubble above his head, sized so
+- Cue bubbles: every icon cue (the friend's green !, the boss's shield,
+  the phone) shows in a bubble above his head, sized so
   it never draws smaller on screen than a readable minimum from 45% down
   onward (further away it shrinks with him). A rush-hour guy on a call
   shows two bubbles side by side: his own cue and the phone.
 - The phone guy also holds his arm raised to his ear, phone in hand. He
   keeps a grey shirt close to a stranger's on purpose: looking like a
   stranger is the trap.
+- Same fit: the player's shirt colour is picked at random at the start
+  of each run from a palette of clearly distinct colours (yellow, red,
+  purple, pink; in config with the confusable pairs). A same_fit guy
+  wears exactly the player's shirt; that outfit is his whole cue (no
+  bubble). No other guy ever wears the player's colour or one easy to
+  confuse with it; only a palette colour that no other guy's shirt
+  matches or is confusable with can be picked. A second_pass guy who
+  copies a same_fit guy's look wears the player's colour too, the same
+  way a second_pass friend still shows his ! (looking like that rule
+  is the trap). In rush hour a same_fit guy can also be on a call: he
+  stays dressed like the player and the phone wins.
 - The DECISION WINDOW opens as late as possible, between 60% and 45%
   down the screen, so the window closes at depth 1.5 (just before the
   group reaches the player). Act before it closes. Longer windows
@@ -146,6 +157,9 @@ Boss input (setBossEnabled), separate from visibility:
   second_pass) get a "let him pass" hint: a crossed-out nod icon. A
   group shows one hint per hinted guy. A guy's hint follows the rule that
   decides his action (a rush-hour friend on a call gets "let him pass").
+- A hinted same_fit guy also gets a brief highlight linking his shirt
+  to the player's: rings around both shirts joined by a line, flashing
+  twice then fading, so the player learns to compare outfits.
 - During those tutorial encounters the BOSS button does a heartbeat
   pulse when a boss guy is on screen. After that it stays still, so the
   player has to read the cue.
@@ -155,7 +169,7 @@ Boss input (setBossEnabled), separate from visibility:
 | id          | Who                           | Placeholder cue             | Correct    | Wrong-answer caption                | Unlocks at |
 | stranger    | Random guy                    | grey shirt                  | DOWN_NOD   | Bro, you don't know him.            | 1  |
 | friend      | Guy you know                  | waves, green ! bubble above head | UP_NOD     | He's your boy. Why so formal?       | 1  |
-| same_car    | Guy with your car model       | car key icon matching yours | DOUBLE_NOD | Same model. That's family.          | 10 |
+| same_fit    | Guy wearing the same fit as you | dressed exactly like you (same shirt colour) | DOUBLE_NOD | Same fit. That's family. | 10 |
 | boss        | Security guard / delivery guy | uniform + cap               | BOSS_NOD   | Respect the boss.                   | 20 |
 | phone_call  | Guy on a phone call           | phone at ear                | IGNORE     | He's on a call, bro.                | 30 |
 | together    | Two friends walking together  | side by side, one ! above   | 1 to N UP_NODs | They're together. One nod.      | 35 |
@@ -286,7 +300,7 @@ encounter 25, 3 from encounter 45. A group's window is the decision
 window above plus 0.3s per required action (see Groups).
 
 New rule unlocked: pause and show a NEW RULE card
-(who + cue + gesture, e.g. Same car = DOUBLE TAP, Boss = SWIPE DOWN
+(who + cue + gesture, e.g. Same fit = DOUBLE TAP, Boss = SWIPE DOWN
 + BOSS). Tap to continue. The boss card also reveals the BOSS button.
 The 'together' card (encounter 35) is a pro tip rather than a new
 rule: "All friends? One nod covers the whole group."
@@ -307,7 +321,7 @@ same encounter shows after the card.
 
 ## Screens
 - Menu: title BRO NOD, tagline, Play, best score, How to play.
-- Game HUD: score, combo, 3 sweat drops, your car icon, BOSS button
+- Game HUD: score, combo, 3 sweat drops, BOSS button
   (bottom-right, only once the boss rule has unlocked).
 - Game over: social death sequence, then score, best, rank title,
   Share, Retry.
@@ -334,7 +348,8 @@ Rank titles:
 - Touches on its panel never count as nods.
 
 ## Not in v1
-- Cars / Highway mode (same-car flash and nod): later update.
+- Cars / Highway mode (same-car flash and nod): later update. All
+  car-themed content (car keys, your car icon) is reserved for it.
 - A setting to turn tutorial hints off: later update.
 
 ## Tone

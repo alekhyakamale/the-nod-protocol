@@ -70,6 +70,18 @@ export class GestureHint {
         this.scene.tweens.add({ targets: parts, alpha: { from: ALPHA + 0.2, to: 0 }, delay: 100, duration: 1100 });
     }
 
+    /**
+     * same_fit: rings around his shirt and the player's, joined by a line, flashing twice then
+     * fading, so the player learns to compare outfits.
+     */
+    linkOutfits(his: { x: number; y: number; scale: number }, yours: { x: number; y: number }): void {
+        const g = this.track(this.scene.add.graphics()).setAlpha(0);
+        g.lineStyle(8, 0xffffff, 1).lineBetween(his.x, his.y, yours.x, yours.y);
+        g.strokeCircle(his.x, his.y, Math.max(34, 80 * his.scale)).strokeCircle(yours.x, yours.y, 95);
+        this.scene.tweens.add({ targets: g, alpha: { from: 0.9, to: 0.3 }, duration: 260, yoyo: true, repeat: 1 });
+        this.scene.tweens.add({ targets: g, alpha: { from: 0.9, to: 0 }, delay: 1040, duration: 400 });
+    }
+
     private pulse(x: number, y: number, delay: number, repeat: number): void {
         const ring = this.track(this.scene.add.circle(x, y, 50).setStrokeStyle(10, 0xffffff, 1).setAlpha(0));
         this.scene.tweens.add({ targets: ring, scale: { from: 0.6, to: 1.7 }, alpha: { from: 0.8, to: 0 }, duration: 320, delay, repeat: repeat - 1 });

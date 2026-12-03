@@ -91,14 +91,14 @@ describe('cue priority (rush hour)', () => {
 
     it('second_pass beats his look; otherwise the main rule applies', () => {
         expect(decidingRule('friend', ['second_pass']).id).toBe('second_pass');
-        expect(decidingRule('same_car', []).id).toBe('same_car');
+        expect(decidingRule('same_fit', []).id).toBe('same_fit');
     });
 });
 
 describe('unlocks', () => {
     it('shows each card at its unlock encounter, none for the starting rules', () => {
         expect(cardsAt(1, 1)).toEqual([]);
-        expect(cardsAt(10, 1).map((r) => r.id)).toEqual(['same_car']);
+        expect(cardsAt(10, 1).map((r) => r.id)).toEqual(['same_fit']);
         expect(cardsAt(20, 1).map((r) => r.id)).toEqual(['boss']);
         expect(cardsAt(35, 1).map((r) => r.proTip)).toEqual(['All friends? One nod covers the whole group.']);
     });
@@ -111,7 +111,7 @@ describe('unlocks', () => {
     });
 
     it('boosts a new rule for its first 5 encounters, and all-friend groups after the pro tip', () => {
-        const car = ruleById('same_car');
+        const car = ruleById('same_fit');
         expect([9, 10, 14, 15].map((n) => isBoosted(car, n))).toEqual([false, true, true, false]);
         expect(isBoosted(ruleById('friend'), 1)).toBe(false);
         expect([34, 35, 39, 40].map(allFriendBoosted)).toEqual([false, true, true, false]);
