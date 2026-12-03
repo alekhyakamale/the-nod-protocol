@@ -92,8 +92,7 @@ Boss input (setBossEnabled), separate from visibility:
 - During those tutorial encounters the BOSS button does a heartbeat
   pulse when a boss guy is on screen. After that it stays still, so the
   player has to read the cue.
-- Hints fade out after the tutorial encounters and never show again in
-  that run.
+- Hints never show again in that run after the tutorial encounters.
 
 ## Encounter rules (data lives in src/data/nodRules.ts)
 | id          | Who                           | Placeholder cue             | Correct    | Wrong-answer caption                | Unlocks at |
@@ -106,11 +105,36 @@ Boss input (setBossEnabled), separate from visibility:
 | second_pass | A guy you already nodded at   | same look as an earlier guy | IGNORE     | You already nodded. Now it's weird. | 40 |
 Generic missed caption: ...bro?
 
-## Two guys at once
+## Groups
+- Guys can walk side by side in groups of 2 or 3, any mix of types. A
+  group has ONE shared decision window.
+- The group's required actions are a multiset: one action per guy who
+  needs a nod (friend + stranger + boss = {UP_NOD, DOWN_NOD, BOSS_NOD}).
+  The player performs them in ANY order during the window.
+- Each resolved action is matched to an uncovered guy who needs that
+  action, and that guy nods back immediately.
+- An action no uncovered guy needs is WRONG: lose 1 sweat drop, and the
+  nearest guy stares.
+- Each guy still uncovered when the window closes is MISSED: lose 1
+  sweat drop each.
+- IGNORE guys (phone_call, second_pass) need no action.
+- Exception, the 'together' rule: if every guy in the group is a
+  friend, one UP_NOD covers them all. Extra UP_NODs after that are
+  ignored (no penalty). Any other action is still wrong.
+- Window length = base window + extra time per required action.
+- Group size is a difficulty lever: singles at first, pairs from
+  encounter 25, trios from encounter 45. maxGroupSize lives in the
+  difficulty config so 4+ is possible later.
+- Only one decision window is ever open at a time, across all groups
+  and staggered guys.
+- An action counts if its nodStart happened inside the window, even if
+  it resolves just after.
+
+## Staggered guys
 - STAGGERED (from encounter 25): two guys, one a few steps behind the
   other. Each has his own decision window; answer the front guy first.
-- TOGETHER (rule above): one nod covers both. A second nod is wrong.
-- No side-by-side lanes with separate inputs.
+- No side-by-side lanes with separate inputs: a side-by-side group
+  shares one window (see Groups).
 
 ## Late game: mixed cues (encounter 50+, RUSH HOUR)
 Some guys show two cues at once. Priority decides the answer:
@@ -130,6 +154,10 @@ Example: a security guard on a call = IGNORE.
 | worldSpeed             | 1.0x  | +10%          | 2.5x  |
 | Decision window        | 1.4s  | -0.1s         | 0.6s  |
 | Gap before next guy    | 1.0s  | -0.1s         | 0.3s  |
+
+Group size (maxGroupSize, in the difficulty config): 1 at first, 2 from
+encounter 25, 3 from encounter 45. A group's window is the decision
+window above plus extra time per required action (see Groups).
 
 New rule unlocked: pause and show a NEW RULE card
 (who + cue + gesture, e.g. Same car = DOUBLE TAP, Boss = SWIPE DOWN
