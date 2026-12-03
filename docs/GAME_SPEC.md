@@ -101,7 +101,7 @@ Boss input (setBossEnabled), separate from visibility:
 | same_car    | Guy with your car model       | car key icon matching yours | DOUBLE_NOD | Same model. That's family.          | 10 |
 | boss        | Security guard / delivery guy | uniform + cap               | BOSS_NOD   | Respect the boss.                   | 20 |
 | phone_call  | Guy on a phone call           | phone at ear                | IGNORE     | He's on a call, bro.                | 30 |
-| together    | Two friends walking together  | side by side, one ! above   | ONE UP_NOD | They're together. One nod.          | 35 |
+| together    | Two friends walking together  | side by side, one ! above   | 1 to N UP_NODs | They're together. One nod.      | 35 |
 | second_pass | A guy you already nodded at   | same look as an earlier guy | IGNORE     | You already nodded. Now it's weird. | 40 |
 Generic missed caption: ...bro?
 
@@ -118,9 +118,18 @@ Generic missed caption: ...bro?
 - Each guy still uncovered when the window closes is MISSED: lose 1
   sweat drop each.
 - IGNORE guys (phone_call, second_pass) need no action.
-- Exception, the 'together' rule: if every guy in the group is a
-  friend, one UP_NOD covers them all. Extra UP_NODs after that are
-  ignored (no penalty). Any other action is still wrong.
+- Exception, the 'together' rule: in a group where every guy is a
+  friend (group size N), anywhere from 1 to N UP_NODs is correct:
+  either one nod for the whole group or one each. More than N UP_NODs:
+  each extra one is wrong. Any non-UP action in an all-friends group is
+  wrong. (For a single friend, N = 1: one UP_NOD, and a second is wrong.)
+- Required judgeGroup test cases for a 3-friend group:
+  - 1 UP_NOD: pass (all 3 covered)
+  - 2 UP_NODs: pass
+  - 3 UP_NODs: pass
+  - 4 UP_NODs: one wrong
+  - UP_NOD + DOWN_NOD: the DOWN_NOD is wrong
+  - no input: all 3 missed
 - Window length = base window + extra time per required action.
 - Group size is a difficulty lever: singles at first, pairs from
   encounter 25, trios from encounter 45. maxGroupSize lives in the
