@@ -84,6 +84,9 @@ Boss input (setBossEnabled), separate from visibility:
   swipe down is still waiting, the judge waits for it to resolve
   before calling the encounter missed. (It resolves within 400ms,
   even if boss input has been turned off in the meantime.)
+- Decision windows run on the game clock, which only advances while
+  the game is running: if the app is backgrounded or the browser
+  stalls, the window pauses with the world instead of expiring unseen.
 
 ## Tutorial hints
 - The first 3 times each rule appears in a run, show a gesture hint: a
@@ -104,6 +107,9 @@ Boss input (setBossEnabled), separate from visibility:
 | together    | Two friends walking together  | side by side, one ! above   | 1 to N UP_NODs | They're together. One nod.      | 35 |
 | second_pass | A guy you already nodded at   | same look as an earlier guy | IGNORE     | You already nodded. Now it's weird. | 40 |
 Generic missed caption: ...bro?
+'together' is not a separate guy type: it is how any all-friend group
+of 2+ is judged, from the start (see Groups). Its row only sets the
+encounter of its pro-tip card and its caption.
 
 ## Groups
 - Guys can walk side by side in groups of 2 or 3, any mix of types. A
@@ -122,7 +128,22 @@ Generic missed caption: ...bro?
   friend (group size N), anywhere from 1 to N UP_NODs is correct:
   either one nod for the whole group or one each. More than N UP_NODs:
   each extra one is wrong. Any non-UP action in an all-friends group is
-  wrong. (For a single friend, N = 1: one UP_NOD, and a second is wrong.)
+  wrong. It applies only to groups of 2 or more: a single friend needs
+  exactly one UP_NOD, and a second one is wrong.
+- The together rule applies to every all-friend group from the start,
+  not only after its NEW RULE card: one UP_NOD each is always correct
+  anyway, so nobody is punished for not knowing the shortcut. Its card
+  at encounter 35 is a pro tip: "All friends? One nod covers the whole
+  group."
+- IGNORE guys: correctly letting one pass is a correct read. When the
+  window closes he scores 100 x combo, raises the combo and counts
+  toward the 10-in-a-row streak. He can't be missed. Nodding at him is
+  wrong only when no one else in the group needs that nod (the normal
+  WRONG rule). If the window had any wrong action, he does not count
+  as let pass (no points for him), since the wrong nod may have been
+  at him.
+- A nod while no decision window is open plays the player's animation
+  and nothing else: no penalty, no points.
 - Required judgeGroup test cases for a 3-friend group:
   - 1 UP_NOD: pass (all 3 covered)
   - 2 UP_NODs: pass
@@ -130,7 +151,8 @@ Generic missed caption: ...bro?
   - 4 UP_NODs: one wrong
   - UP_NOD + DOWN_NOD: the DOWN_NOD is wrong
   - no input: all 3 missed
-- Window length = base window + extra time per required action.
+- Window length = base window + extra time per required action
+  (extraWindowPerAction = 0.3s).
 - Group size is a difficulty lever: singles at first, pairs from
   encounter 25, trios from encounter 45. maxGroupSize lives in the
   difficulty config so 4+ is possible later.
@@ -166,16 +188,22 @@ Example: a security guard on a call = IGNORE.
 
 Group size (maxGroupSize, in the difficulty config): 1 at first, 2 from
 encounter 25, 3 from encounter 45. A group's window is the decision
-window above plus extra time per required action (see Groups).
+window above plus 0.3s per required action (see Groups).
 
 New rule unlocked: pause and show a NEW RULE card
 (who + cue + gesture, e.g. Same car = DOUBLE TAP, Boss = SWIPE DOWN
 + BOSS). Tap to continue. The boss card also reveals the BOSS button.
+The 'together' card (encounter 35) is a pro tip rather than a new
+rule: "All friends? One nod covers the whole group."
 For the next 5 encounters, the new rule appears more often.
 
 ## Scoring
-- Correct: +100 x combo. Combo +1 per correct, max x5.
-- Wrong or missed: no points, lose 1 sweat drop, combo resets.
+- Correct: +100 x current combo, then combo +1 (combo starts at x1,
+  max x5). So: +100, +200, +300, +400, then +500 each.
+- Each covered guy and each IGNORE guy let pass is one correct.
+- Wrong or missed: no points, lose 1 sweat drop, combo resets to x1.
+- The 10-in-a-row regain uses its own streak counter (the combo caps
+  at x5); a wrong or missed resets the streak too.
 
 ## Screens
 - Menu: title BRO NOD, tagline, Play, best score, How to play.

@@ -24,7 +24,9 @@ A mobile-first portrait endless runner about the unwritten rules of the bro nod,
 - `src/data/nodRules.ts`: encounter rules and captions.
 - `src/types.ts`: shared types (`NodAction`, `ExpectedAction`, `NodRule`).
 - `src/input/`: gesture and keyboard input; emits one `NodAction` type.
-- `src/systems/`: game systems (spawning, scoring, lives, difficulty, storage...).
+- `src/systems/`: game systems (spawning, scoring, lives, difficulty, storage...). Pure logic where possible, with Vitest tests next to it.
+- `src/objects/`: placeholder game objects drawn with shapes and text (`Player`, `Guy`, `Hud`, feedback popups and timer bar).
+- `src/data/gameConfig.ts`: every gameplay number (lives, score, speeds, view, window, spawning) in one `GAME_CONFIG` object.
 - `docs/PROMPT_PACK.md`: the step-by-step build plan.
 
 ## Commands
