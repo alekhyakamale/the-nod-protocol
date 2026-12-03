@@ -32,4 +32,12 @@ A mobile-first portrait endless runner about the unwritten rules of the bro nod,
 - `npm run dev`: dev server on http://localhost:8080
 - `npm run typecheck`: `tsc --noEmit`
 - `npm run build`: typecheck, then production build into `dist/`
-- `npm run preview`: serve the production build
+- `npm run dev:phone`: dev server on the local network, for testing on a phone over Wi-Fi
+- `npm test`: Vitest unit tests
+- `npm run preview`: serve the production build on http://localhost:4173 (not 8080, so its service worker never controls the dev server)
+
+## PWA
+
+- `vite-plugin-pwa` is configured only in `vite/config.prod.mjs`; the dev server never registers a service worker.
+- Updates must never reload the page mid-game: a new version waits and applies the next time the game is opened. Keep `registerType: 'prompt'`, `skipWaiting: false`, `clientsClaim: false`, and never send `SKIP_WAITING`.
+- Placeholder icons live in `public/icons/` (regenerate with `scripts/generate-icons.ps1`).
