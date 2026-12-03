@@ -21,6 +21,8 @@
             "x": 103,
             "y": 203
           },
+          "overlap": 14,
+          "neckWidth": 62,
           "headColored": true
         },
         "walk_b": {
@@ -31,9 +33,11 @@
             "y": 488
           },
           "neck": {
-            "x": 104,
+            "x": 103,
             "y": 202
           },
+          "overlap": 14,
+          "neckWidth": 63,
           "headColored": true
         },
         "jog_a": {
@@ -44,9 +48,11 @@
             "y": 488
           },
           "neck": {
-            "x": 109,
+            "x": 110,
             "y": 202
           },
+          "overlap": 14,
+          "neckWidth": 62,
           "headColored": true
         },
         "jog_b": {
@@ -57,9 +63,11 @@
             "y": 488
           },
           "neck": {
-            "x": 108,
+            "x": 107,
             "y": 202
           },
+          "overlap": 14,
+          "neckWidth": 62,
           "headColored": true
         },
         "run_a": {
@@ -70,9 +78,11 @@
             "y": 479
           },
           "neck": {
-            "x": 108,
-            "y": 198
+            "x": 109,
+            "y": 197
           },
+          "overlap": 14,
+          "neckWidth": 64,
           "headColored": true
         },
         "run_b": {
@@ -86,6 +96,8 @@
             "x": 111,
             "y": 198
           },
+          "overlap": 14,
+          "neckWidth": 65,
           "headColored": true
         },
         "run_spare": {
@@ -96,9 +108,11 @@
             "y": 479
           },
           "neck": {
-            "x": 118,
+            "x": 119,
             "y": 198
           },
+          "overlap": 14,
+          "neckWidth": 64,
           "headColored": true
         }
       }
@@ -123,8 +137,10 @@
           },
           "neck": {
             "x": 103,
-            "y": 207
+            "y": 212
           },
+          "overlap": 12,
+          "neckWidth": 45,
           "headColored": false
         },
         "walk_b": {
@@ -135,9 +151,11 @@
             "y": 489
           },
           "neck": {
-            "x": 106,
-            "y": 207
+            "x": 105,
+            "y": 212
           },
+          "overlap": 12,
+          "neckWidth": 44,
           "headColored": false
         },
         "wave": {
@@ -149,9 +167,11 @@
           },
           "neck": {
             "x": 99,
-            "y": 207
+            "y": 210
           },
-          "headColored": true
+          "overlap": 13,
+          "neckWidth": 42,
+          "headColored": false
         },
         "nod": {
           "width": 200,
@@ -161,9 +181,11 @@
             "y": 480
           },
           "neck": {
-            "x": 99,
+            "x": 98,
             "y": 204
           },
+          "overlap": 5,
+          "neckWidth": 59,
           "headColored": false
         },
         "stare": {
@@ -175,8 +197,10 @@
           },
           "neck": {
             "x": 100,
-            "y": 203
+            "y": 208
           },
+          "overlap": 13,
+          "neckWidth": 45,
           "headColored": false
         },
         "phone_a": {
@@ -187,9 +211,11 @@
             "y": 481
           },
           "neck": {
-            "x": 120,
+            "x": 119,
             "y": 201
           },
+          "overlap": 2,
+          "neckWidth": 48,
           "headColored": false
         }
       }

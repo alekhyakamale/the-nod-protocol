@@ -16,7 +16,7 @@ describe('hasDebugParam', () => {
 });
 
 describe('no-death practice', () => {
-    const fresh = (): DebugState => ({ enabled: false, fromUrl: false, startEncounter: 1, noDeath: false });
+    const fresh = (): DebugState => ({ enabled: false, fromUrl: false, startEncounter: 1, noDeath: false, collapsed: false });
 
     it('toggles on and off with ?debug', () => {
         const state = fresh();

@@ -131,26 +131,32 @@ export const GAME_CONFIG = {
         ],
     },
     /**
-     * Head-only nod animations. dy: head offset (px at scale 1; negative is up). squash: head
-     * scaleY at the peak (a tipped head looks shorter). out / hold / back in ms; times: repeats.
+     * Head-only nod animations; heads never scale. dy: head offset (px at scale 1; negative is up).
+     * angle: degrees around the head's pivot (positive tips forward, negative back). out / hold /
+     * back in ms; times: repeats.
      */
     nods: {
         player: {
             /** Chin-up flick: quick, tips back and up. */
-            up: { dy: -30, squash: 0.88, outMs: 70, holdMs: 120, backMs: 130, times: 1 },
+            up: { dy: -6, angle: -4, outMs: 70, holdMs: 120, backMs: 130, times: 1 },
             /** Respectful dip: slower, tips forward and down. */
-            down: { dy: 30, squash: 0.8, outMs: 170, holdMs: 170, backMs: 220, times: 1 },
+            down: { dy: 14, angle: 4, outMs: 170, holdMs: 170, backMs: 220, times: 1 },
             /** Two quick dips. */
-            double: { dy: 22, squash: 0.85, outMs: 70, holdMs: 30, backMs: 70, times: 2 },
+            double: { dy: 10, angle: 3, outMs: 70, holdMs: 30, backMs: 70, times: 2 },
             /** How long the 'Boss.' bubble stays up after a BOSS_NOD. */
             bossBubbleMs: 900,
         },
         guys: {
-            up: { dy: -22, squash: 0.9, outMs: 80, holdMs: 140, backMs: 140, times: 1 },
-            politeDown: { dy: 10, squash: 0.94, outMs: 140, holdMs: 100, backMs: 160, times: 1 },
-            double: { dy: 16, squash: 0.9, outMs: 80, holdMs: 30, backMs: 80, times: 2 },
-            bossDown: { dy: 22, squash: 0.86, outMs: 160, holdMs: 220, backMs: 200, times: 1 },
+            up: { dy: -5, angle: -3, outMs: 80, holdMs: 140, backMs: 140, times: 1 },
+            politeDown: { dy: 6, angle: 2, outMs: 140, holdMs: 100, backMs: 160, times: 1 },
+            double: { dy: 9, angle: 3, outMs: 80, holdMs: 30, backMs: 80, times: 2 },
+            bossDown: { dy: 12, angle: 4, outMs: 160, holdMs: 220, backMs: 200, times: 1 },
         },
+        /**
+         * Every nod is clamped to these, so a sprite head (pivoting where its chin meets the neck)
+         * never lifts or turns far enough to open a gap: its neck overlap is about 9px at scale 1.
+         */
+        limits: { maxLiftPx: 6, maxAngleDeg: 5 },
     },
     /** Sprite art (public/sprites, from scripts/processArt.ts). Anything missing stays a placeholder. */
     art: {

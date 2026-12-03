@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findNeck, splitHead } from './headSplit';
+import { compositeDiff, findNeck, splitHead } from './headSplit';
 import { isMagenta, magentaBase, recolourMagenta } from './recolour';
 import { alphaAt, findFigures, keyOutGreen, makeImg, mirror, readingOrder, type Img } from './sheet';
 
@@ -50,19 +50,22 @@ describe('art pipeline pixels', () => {
         expect(boxes.map((b) => [b.x, b.y])).toEqual([[5, 3], [40, 2], [20, 35]]);
     });
 
-    it('cuts at the neck; the head keeps only its own columns, the body keeps an overlap strip', () => {
+    it('cuts under the chin; the head covers the top of the real neck; nothing is invented', () => {
         const img = figure(true);
         const neck = findNeck(img);
-        expect(neck).toMatchObject({ from: 8, to: 11 });
-        expect(neck.y).toBeGreaterThanOrEqual(10);
-        expect(neck.y).toBeLessThanOrEqual(12);
-        const { head, body } = splitHead(img, neck, 2);
+        expect(neck.y).toBe(10); // first neck row, under the head
+        expect(neck.to - neck.from).toBeLessThanOrEqual(4);
+        const { head, body, overlapRows } = splitHead(img, neck, 2);
         expect(alphaAt(head, 10, 5)).toBe(255); // face is head
         expect(alphaAt(body, 10, 5)).toBe(0);
         expect(alphaAt(head, 17, 5)).toBe(0); // the raised arm stays on the body
         expect(alphaAt(body, 17, 5)).toBe(255);
-        expect(alphaAt(body, 9, neck.y - 1)).toBe(255); // neck overlap strip
-        expect(alphaAt(body, 10, 20)).toBe(255);
+        expect(alphaAt(head, 9, 10)).toBe(255); // the head covers real neck...
+        expect(alphaAt(body, 9, 10)).toBe(255); // ...which the body keeps
+        expect(overlapRows).toBe(2);
+        expect(alphaAt(head, 9, 13)).toBe(0); // never the shirt
+        expect(alphaAt(body, 9, 9)).toBe(0); // no neck strip above the cut
+        expect(compositeDiff(img, head, body)).toBe(0); // at rest: exactly the original
     });
 
     it('recolours only magenta pixels, keeping their lightness', () => {

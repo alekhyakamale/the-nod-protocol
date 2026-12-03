@@ -373,6 +373,8 @@ Rank titles:
   A run started past a pace threshold starts at that pace with no
   phase banner.
 - Touches on its panel never count as nods.
+- A − / + button collapses the panel to one line (encounter number and
+  the tally), so it doesn't cover the game during play.
 - A running tally for the run: correct reads, wrong and missed.
 - No-death practice (a 'No death: on/off' touch button): only when the
   page was opened with ?debug. The backtick / 0 key can show the
@@ -391,6 +393,17 @@ Rank titles:
   watermark, finds each pose, splits it into head and body at the neck,
   and writes `public/sprites/` plus `manifest.json`. Only the head moves
   for nods.
+- The neck split invents no pixels. The cut sits just under the chin (from
+  behind: on the collar), so the whole visible neck stays on the body. The
+  head also covers the top of the real neck (about 3% of the figure's
+  height), and is always drawn over the body, so at rest head over body is
+  exactly the original pose. The script checks this for every pose and
+  fails if any differs. Each pose's real neck overlap and neck width go in
+  the manifest.
+- Nods never scale a head. A nod is a small offset plus a small turn around
+  the pivot where the chin meets the neck. Every nod is clamped
+  (`GAME_CONFIG.nods.limits`) so it never lifts or turns far enough to open
+  a gap, and a test checks every nod against every pose it plays in.
 - Shirt colour: magenta shirt pixels are recoloured in the script, one
   PNG per shirt colour, keeping their lightness. The player comes in his
   four palette colours; guy1 in every guy shirt colour except navy.
@@ -405,7 +418,7 @@ Rank titles:
 - Anything missing (manifest, pose or colour) falls back to the
   placeholder. Cue bubbles, BOSS button, hints and HUD stay code-drawn.
 - The skyline image stands on the horizon, screen-wide, behind the side
-  buildings.
+  buildings. Its top third fades into the sky colour, so it has no hard edge.
 
 ## Not in v1
 - Cars / Highway mode (same-car flash and nod): later update. All

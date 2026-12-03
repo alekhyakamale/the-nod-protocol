@@ -9,6 +9,9 @@ export interface PoseInfo {
     height: number;
     feet: { x: number; y: number };
     neck: { x: number; y: number };
+    /** Rows of real neck the head covers below the neck point (how far it may lift), and the neck's width (px in the files). */
+    overlap?: number;
+    neckWidth?: number;
     /** The head piece has shirt pixels (a collar), so it has one file per colour too. */
     headColored: boolean;
 }

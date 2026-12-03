@@ -18,9 +18,11 @@ export interface DebugState {
     startEncounter: number;
     /** No-death practice switch (only counts with fromUrl). */
     noDeath: boolean;
+    /** The panel is shrunk to one line (encounter and tally), so it doesn't cover the game. */
+    collapsed: boolean;
 }
 
-export const debugState: DebugState = { enabled: false, fromUrl: false, startEncounter: 1, noDeath: false };
+export const debugState: DebugState = { enabled: false, fromUrl: false, startEncounter: 1, noDeath: false, collapsed: false };
 
 /** No-death practice is on: only ever with ?debug in the URL. */
 export function noDeathActive(state: DebugState = debugState): boolean {

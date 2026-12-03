@@ -32,47 +32,82 @@ export function headCentreX(img: Img, rows = Math.max(1, Math.round(img.height *
 }
 
 export interface NeckCut {
-    /** Row of the cut: the narrowest point of the head's column between head and shoulders. */
+    /** Row of the cut: just under the chin (or, from behind, the base of the head). The pivot row. */
     y: number;
     /** The neck's opaque run in that row. */
     from: number;
     to: number;
 }
 
-/** The neck: the narrowest run around the head's centre between minFrac and maxFrac of the height. */
+/**
+ * Width of row y around cx, measured on its narrower side and doubled, so an arm or sleeve joined
+ * to one side (a wave) doesn't hide the narrowing of the chin and neck.
+ */
+function symmetricRun(img: Img, y: number, cx: number): { from: number; to: number } | null {
+    const run = runAround(img, y, cx);
+    if (!run) return null;
+    const half = Math.min(cx - run.from, run.to - cx);
+    return { from: Math.round(cx - half), to: Math.round(cx + half) };
+}
+
+const luma = (img: Img, x: number, y: number): number => {
+    const p = at(img, x, y);
+    return 0.299 * (img.data[p] ?? 0) + 0.587 * (img.data[p + 1] ?? 0) + 0.114 * (img.data[p + 2] ?? 0);
+};
+
+const isSkin = (img: Img, x: number, y: number): boolean => {
+    const p = at(img, x, y);
+    const [r, g, b] = [img.data[p] ?? 0, img.data[p + 1] ?? 0, img.data[p + 2] ?? 0];
+    return r > g && g > b && r - b > 40;
+};
+
+/**
+ * The cut: the narrowest row around the head's centre between minFrac and maxFrac of the height
+ * (where the chin meets the neck), moved down past the chin's dark outline when real neck skin
+ * follows it, so the whole chin is head and the whole visible neck stays on the body.
+ */
 export function findNeck(img: Img, minFrac = 0.12, maxFrac = 0.45): NeckCut {
     const cx = headCentreX(img);
     let best: NeckCut = { y: Math.round(img.height * 0.3), from: 0, to: img.width - 1 };
     for (let y = Math.round(img.height * minFrac); y <= Math.round(img.height * maxFrac); y += 1) {
-        const run = runAround(img, y, cx);
+        const run = symmetricRun(img, y, cx);
         if (run && run.to - run.from < best.to - best.from) best = { y, ...run };
     }
-    return best;
+    const x = Math.round(cx);
+    let y = best.y;
+    while (y < best.y + 10 && y < img.height - 1 && luma(img, x, y) < 80) y += 1;
+    return y > best.y && isSkin(img, x, y) ? { ...best, y } : best;
 }
 
 /**
- * Head and body, both the full pose size. The head is the run around the head's centre in every
- * row above the neck (so a raised waving arm, not touching the head, stays on the body; a phone
- * held to the ear moves with the head). Runs include the soft edge pixels, so no ghost outline
- * stays on the body. The body keeps everything else, plus the neck row repeated upward for
- * `overlap` rows (a plain neck, not the chin), so a nodding head never shows a gap.
+ * Head and body, both the full pose size; drawn head over body at rest they are the original pose.
+ * The head is the run around the head's centre in every row above the cut (so a raised waving
+ * arm, not touching the head, stays on the body; a phone held to the ear moves with the head),
+ * soft edges included, and those pixels leave the body. Below the cut the head also takes the
+ * neck's fully opaque pixels for `overlap` rows, which the body keeps too: the chin sits over
+ * real neck, so a small nod never opens a gap. Nothing is invented.
  */
-export function splitHead(img: Img, neck: NeckCut, overlap: number): { head: Img; body: Img } {
+export function splitHead(img: Img, neck: NeckCut, overlap: number, skinOnly = true): { head: Img; body: Img; overlapRows: number } {
     const head = makeImg(img.width, img.height);
     const body = makeImg(img.width, img.height);
     body.data.set(img.data);
     const cx = (neck.from + neck.to) / 2;
     const band = headBand(img, neck, cx);
     const solidRows = Math.round(neck.y * 0.85);
+    const symmetrySlack = Math.max(4, Math.round(img.width * 0.03));
     let prev = band;
     for (let y = 0; y < neck.y; y += 1) {
-        // Well above the neck, everything in the head's columns is head (stray hair curls too).
-        // Nearer the neck a row may only grow a little past the row above, so it follows the chin
-        // and never jumps onto a raised sleeve that touches it.
-        const run = y < solidRows ? band : runAround(img, y, cx, 1);
-        const grow = y < solidRows ? band.to : 3;
-        const from = Math.max(band.from, prev.from - grow, run?.from ?? band.to + 1);
-        const to = Math.min(band.to, prev.to + grow, run?.to ?? band.from - 1);
+        // Well above the cut, everything in the head's columns is head (stray hair curls too).
+        // Nearer the cut a row may only grow a little past the row above and never reach further
+        // past the centre than its other side does, so it follows the chin and never takes a
+        // wedge of a raised sleeve or shoulder that touches it.
+        const solid = y < solidRows;
+        const run = solid ? band : runAround(img, y, cx, 1);
+        const grow = solid ? band.to : 3;
+        let from = Math.max(band.from, prev.from - grow, run?.from ?? band.to + 1);
+        let to = Math.min(band.to, prev.to + grow, run?.to ?? band.from - 1);
+        const own = solid ? runAround(img, y, cx, 1) : { from, to };
+        if (own) [from, to] = mirrorClamp(from, to, own, cx, solid ? symmetrySlack : 4);
         for (let x = from; x <= to; x += 1) {
             const p = at(img, x, y);
             head.data.set(img.data.subarray(p, p + 4), p);
@@ -80,8 +115,51 @@ export function splitHead(img: Img, neck: NeckCut, overlap: number): { head: Img
         }
         if (y === solidRows - 1 || y >= solidRows) prev = y < solidRows ? (runAround(img, y, cx) ?? band) : { from, to };
     }
-    extendNeck(body, neck, overlap, skinTone(head));
-    return { head, body };
+    const overlapRows = copyNeckOverlap(img, head, neck, overlap, skinOnly);
+    return { head, body, overlapRows };
+}
+
+/**
+ * A head never reaches further past its centre on one side than its own run does on the other
+ * (plus slack): an arm or sleeve joined to one side (a wave) stays on the body.
+ */
+function mirrorClamp(from: number, to: number, own: { from: number; to: number }, cx: number, slack: number): [number, number] {
+    return [Math.max(from, Math.floor(2 * cx - own.to - slack)), Math.min(to, Math.ceil(2 * cx - own.from + slack))];
+}
+
+/**
+ * The top `overlap` rows of the neck onto the head (the body keeps them): opaque skin only, in
+ * the neck's columns, so the collar and shoulders never ride along with a nod. Seen from behind
+ * (skinOnly false) the cut sits on the collar, so the collar's top is the overlap. Returns the
+ * rows actually covered under the neck's centre, without a break: how far the head may lift.
+ */
+function copyNeckOverlap(img: Img, head: Img, neck: NeckCut, overlap: number, skinOnly: boolean): number {
+    const cx = Math.round((neck.from + neck.to) / 2);
+    let covered = 0;
+    for (let y = neck.y; y < Math.min(img.height, neck.y + overlap); y += 1) {
+        for (let x = neck.from; x <= neck.to; x += 1) {
+            const p = at(img, x, y);
+            if ((img.data[p + 3] ?? 0) === 255 && (!skinOnly || isSkin(img, x, y))) head.data.set(img.data.subarray(p, p + 4), p);
+        }
+        if (covered === y - neck.y && (head.data[at(img, cx, y) + 3] ?? 0) === 255) covered += 1;
+    }
+    return covered;
+}
+
+/** How many opaque pixels of `original` differ from head drawn over body (0: a seamless split). */
+export function compositeDiff(original: Img, head: Img, body: Img, tolerance = 24): number {
+    let differ = 0;
+    const [o, h, b] = [original.data, head.data, body.data];
+    for (let p = 0; p < o.length; p += 4) {
+        if ((o[p + 3] ?? 0) === 0 && (h[p + 3] ?? 0) === 0 && (b[p + 3] ?? 0) === 0) continue;
+        const ha = (h[p + 3] ?? 0) / 255;
+        const ba = ((b[p + 3] ?? 0) / 255) * (1 - ha);
+        const outA = ha + ba;
+        const over = [0, 1, 2].map((c) => (outA > 0 ? ((h[p + c] ?? 0) * ha + (b[p + c] ?? 0) * ba) / outA : 0));
+        over.push(outA * 255);
+        if (over.some((v, c) => Math.abs(v - (o[p + c] ?? 0)) > tolerance && (c === 3 || (o[p + 3] ?? 0) > 64))) differ += 1;
+    }
+    return differ;
 }
 
 /** The head's columns: its solid runs in the rows well above the neck, plus a small margin. */
@@ -94,39 +172,6 @@ function headBand(img: Img, neck: NeckCut, cx: number): { from: number; to: numb
     }
     const margin = Math.max(2, Math.round(img.width * 0.02));
     return { from: Math.max(0, from - margin), to: Math.min(img.width - 1, to + margin) };
-}
-
-const OUTLINE = [42, 26, 20, 255] as const;
-
-/** A plain neck on the body, under where the head sits: skin with outline edges, overlap rows tall. */
-function extendNeck(body: Img, neck: NeckCut, overlap: number, skin: readonly number[]): void {
-    const edge = Math.max(1, Math.round((neck.to - neck.from) * 0.05));
-    for (let y = Math.max(0, neck.y - overlap); y < neck.y; y += 1) {
-        for (let x = neck.from + edge; x <= neck.to - edge; x += 1) {
-            const inner = x > neck.from + 2 * edge && x < neck.to - 2 * edge;
-            body.data.set(inner ? skin : OUTLINE, at(body, x, y));
-        }
-    }
-}
-
-/** Median skin colour in the head (warm, mid-bright pixels), for the neck. */
-export function skinTone(head: Img): number[] {
-    const tones: number[][] = [];
-    const d = head.data;
-    for (let i = 0; i < d.length; i += 4) {
-        const [r, g, b, a] = [d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0, d[i + 3] ?? 0];
-        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-        if (a > 200 && r > g && g > b && r - b > 40 && luma > 70 && luma < 210) tones.push([r, g, b, 255]);
-    }
-    tones.sort((p, q) => (p[0] ?? 0) - (q[0] ?? 0));
-    return tones[Math.floor(tones.length / 2)] ?? [170, 110, 70, 255];
-}
-
-/** A neck at a given row (another pose's), centred on this pose's head, with a given width. */
-export function neckAtRow(img: Img, y: number, width: number): NeckCut {
-    const cx = Math.round(headCentreX(img));
-    const half = Math.floor(width / 2);
-    return { y, from: Math.max(0, cx - half), to: Math.min(img.width - 1, cx + half) };
 }
 
 /** Feet point: centre of the opaque columns in the bottom rows, and the bottom edge. */

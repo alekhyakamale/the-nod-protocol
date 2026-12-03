@@ -10,6 +10,7 @@ const PANEL_Y = 100;
 const PANEL_WIDTH = 340;
 const BUTTONS_Y = PANEL_Y + 300;
 const ROW = 72;
+const COLLAPSED_HEIGHT = 56;
 const STYLE = { fontFamily: 'Arial Black, Arial', fontSize: '24px', color: '#ffffff' };
 const INFO_STYLE = { fontFamily: 'Arial, sans-serif', fontSize: '20px', color: '#ffffff', lineSpacing: 4, wordWrap: { width: PANEL_WIDTH - 32 } };
 const WINDOW = GAME_CONFIG.window;
@@ -52,10 +53,17 @@ export class DebugOverlay {
     private readonly startText: GameObjects.Text;
     private readonly buttons: TouchButton[];
     private readonly noDeathButton: TouchButton | null = null;
+    /** The full panel; collapsed, only its top line (title, encounter and tally) shows. */
     private readonly panel: Rect;
+    private readonly panelBg: GameObjects.Graphics;
+    private readonly collapseButton: TouchButton;
+    /** Everything that hides when the panel collapses. */
+    private readonly fullParts: (GameObjects.Rectangle | GameObjects.Text)[];
+    private readonly summary: GameObjects.Text;
     /** Button boxes and captions, collected by button() before the layer is built. */
-    private readonly parts: GameObjects.GameObject[] = [];
+    private readonly parts: (GameObjects.Rectangle | GameObjects.Text)[] = [];
     private shownInfo = '';
+    private shownSummary = '';
 
     constructor(
         private readonly scene: Scene,
@@ -66,6 +74,9 @@ export class DebugOverlay {
         this.info = scene.add.text(PANEL_X + 16, PANEL_Y + 46, '', INFO_STYLE);
         this.startText = this.label(PANEL_X + PANEL_WIDTH / 2, BUTTONS_Y + 30, '').setOrigin(0.5);
         const wide = PANEL_WIDTH - 32;
+        this.summary = scene.add.text(PANEL_X + 120, PANEL_Y + 16, '', { ...INFO_STYLE, fontSize: '18px' });
+        this.collapseButton = this.button(PANEL_X + PANEL_WIDTH - 60, PANEL_Y + 8, 48, 40, '', () => this.flipCollapsed());
+        const collapseParts = this.parts.splice(0);
         this.buttons = [
             this.button(PANEL_X + 16, BUTTONS_Y, 80, 60, '−', () => this.changeStart(-1)),
             this.button(PANEL_X + PANEL_WIDTH - 96, BUTTONS_Y, 80, 60, '+', () => this.changeStart(1)),
@@ -75,16 +86,19 @@ export class DebugOverlay {
             this.noDeathButton = this.button(PANEL_X + 16, BUTTONS_Y + 2 * ROW, wide, 60, '', () => this.flipNoDeath());
             this.buttons.push(this.noDeathButton);
         }
-        this.layer = scene.add.container(0, 0, this.buildChildren()).setDepth(DEPTH);
+        this.fullParts = [this.info, this.startText, ...this.parts];
+        this.panelBg = scene.add.graphics();
+        this.layer = scene.add.container(0, 0, [...this.buildChildren(), this.summary, ...collapseParts]).setDepth(DEPTH);
         this.refreshStart();
         this.refreshNoDeath();
+        this.applyCollapsed();
         this.applyVisibility();
         this.listen();
     }
 
     /** True for a point on the panel while the overlay is showing. */
     contains(x: number, y: number): boolean {
-        return debugState.enabled && inside(this.panel, x, y);
+        return debugState.enabled && inside(this.panelRect(), x, y);
     }
 
     update(info: DebugInfo): void {
@@ -98,6 +112,8 @@ export class DebugOverlay {
             `Correct ${correct} · Wrong ${wrong} · Missed ${missed}`,
             `Unlocked: ${info.unlocked.join(', ')}`,
         ].join('\n');
+        const summary = `Enc ${info.encounter} · ✓${correct} ✗${wrong} ∅${missed}`;
+        if (summary !== this.shownSummary) this.summary.setText((this.shownSummary = summary));
         if (text === this.shownInfo) return;
         this.shownInfo = text;
         this.info.setText(text);
@@ -110,9 +126,8 @@ export class DebugOverlay {
         g.lineStyle(2, 0xffffff, 0.35).lineBetween(0, WINDOW.earliestOpenY, GAME_WIDTH, WINDOW.earliestOpenY);
         g.lineBetween(0, WINDOW.latestOpenY, GAME_WIDTH, WINDOW.latestOpenY);
         g.lineStyle(2, 0xef476f, 0.5).lineBetween(0, closeY, GAME_WIDTH, closeY);
-        g.fillStyle(0x0f0f1a, 0.75).fillRoundedRect(this.panel.x, this.panel.y, this.panel.width, this.panel.height, 12);
         const title = this.label(PANEL_X + 16, PANEL_Y + 12, 'DEBUG', '#ffd166');
-        return [g, title, this.info, this.startText, ...this.parts];
+        return [g, this.panelBg, title, ...this.fullParts];
     }
 
     private label(x: number, y: number, text: string, color = '#ffffff'): GameObjects.Text {
@@ -146,6 +161,23 @@ export class DebugOverlay {
         this.noDeathButton?.caption.setText(`No death: ${on ? 'ON' : 'off'}`).setColor(on ? '#3ddc84' : '#ffffff');
     }
 
+    private panelRect(): Rect {
+        return debugState.collapsed ? { ...this.panel, height: COLLAPSED_HEIGHT } : this.panel;
+    }
+
+    private flipCollapsed(): void {
+        debugState.collapsed = !debugState.collapsed;
+        this.applyCollapsed();
+    }
+
+    private applyCollapsed(): void {
+        const { x, y, width, height } = this.panelRect();
+        this.panelBg.clear().fillStyle(0x0f0f1a, 0.75).fillRoundedRect(x, y, width, height, 12);
+        this.fullParts.forEach((part) => part.setVisible(!debugState.collapsed));
+        this.summary.setVisible(debugState.collapsed);
+        this.collapseButton.caption.setText(debugState.collapsed ? '+' : '−');
+    }
+
     private applyVisibility(): void {
         this.layer.setVisible(debugState.enabled);
     }
@@ -161,7 +193,8 @@ export class DebugOverlay {
 
     private handlePointerDown(pointer: Input.Pointer): void {
         if (!this.contains(pointer.x, pointer.y)) return;
-        this.buttons.find((b) => inside(b, pointer.x, pointer.y))?.onPress();
+        const active = debugState.collapsed ? [this.collapseButton] : [this.collapseButton, ...this.buttons];
+        active.find((b) => inside(b, pointer.x, pointer.y))?.onPress();
     }
 
     /** A plain window listener: Phaser's keyboard can deliver one keydown several times (see NodInput). */
