@@ -40,13 +40,60 @@ Revive: once per run, 'Pretend you're on a call' restores 1 drop and
 the guy walks past. (Later on mobile: a rewarded ad.)
 
 ## Player actions
-| Action     | Mobile             | Desktop       |
-| UP_NOD     | swipe up           | ArrowUp / W   |
-| DOWN_NOD   | swipe down         | ArrowDown / S |
-| DOUBLE_NOD | double tap         | D             |
-| BOSS_NOD   | long press (400ms) | B             |
-| IGNORE     | do nothing         | do nothing    |
-A single tap does nothing.
+| Action     | Mobile                                   | Desktop       |
+| UP_NOD     | swipe up                                 | ArrowUp / W   |
+| DOWN_NOD   | swipe down                               | ArrowDown / S |
+| DOUBLE_NOD | double tap                               | D             |
+| BOSS_NOD   | swipe down, then tap BOSS within 400ms   | B             |
+| IGNORE     | do nothing                               | do nothing    |
+A single tap does nothing. A long press does nothing. Tapping BOSS
+without a swipe down first (or more than 400ms after it) does nothing.
+
+BOSS button: on screen, bottom-right corner, within thumb reach. A touch
+that starts on it never counts as a swipe or a tap of a double tap.
+
+BOSS button visibility:
+- Hidden until the boss rule unlocks (encounter 20). It first appears
+  together with the boss NEW RULE card and stays visible for the rest
+  of the run.
+
+Boss input (setBossEnabled), separate from visibility:
+- Default OFF: a swipe down resolves to DOWN_NOD instantly.
+- The game turns it ON only while the open decision window needs it
+  (a window whose group contains a boss-type guy), and OFF again when
+  that window closes. Before the boss rule unlocks it is never on.
+- Turning it off affects only new swipes: a swipe down already waiting
+  keeps its 400ms, and a BOSS tap in that time still makes BOSS_NOD.
+- A BOSS tap while boss input is off (and no swipe down is waiting)
+  emits 'strayBoss', not a nod. If a decision window is open, the game
+  counts it as a wrong answer with the caption "He's not the boss,
+  bro."; otherwise it is ignored.
+- The B key does the same as a full boss gesture: BOSS_NOD while boss
+  input is on, 'strayBoss' while it is off and the BOSS button is
+  visible, nothing while the button is hidden.
+
+## Input timing
+- A swipe emits nodStart (UP or DOWN only) the instant it is detected,
+  so the player's nod animation starts straight away.
+- UP_NOD and DOUBLE_NOD resolve immediately. So does DOWN_NOD while
+  boss input is off.
+- While boss input is on (a boss window is open), a swipe down resolves 400ms later: BOSS_NOD
+  if BOSS was tapped in that time, otherwise DOWN_NOD.
+- The judge uses the resolved action, and counts it if its nodStart
+  happened inside the decision window. If the window closes while a
+  swipe down is still waiting, the judge waits for it to resolve
+  before calling the encounter missed. (It resolves within 400ms,
+  even if boss input has been turned off in the meantime.)
+
+## Tutorial hints
+- The first 3 times each rule appears in a run, show a gesture hint: a
+  big translucent arrow animating up or down, a double-tap pulse, or
+  arrow-down then a pulse on the BOSS button.
+- During those tutorial encounters the BOSS button does a heartbeat
+  pulse when a boss guy is on screen. After that it stays still, so the
+  player has to read the cue.
+- Hints fade out after the tutorial encounters and never show again in
+  that run.
 
 ## Encounter rules (data lives in src/data/nodRules.ts)
 | id          | Who                           | Placeholder cue             | Correct    | Wrong-answer caption                | Unlocks at |
@@ -85,7 +132,8 @@ Example: a security guard on a call = IGNORE.
 | Gap before next guy    | 1.0s  | -0.1s         | 0.3s  |
 
 New rule unlocked: pause and show a NEW RULE card
-(who + cue + gesture, e.g. Same car = DOUBLE TAP). Tap to continue.
+(who + cue + gesture, e.g. Same car = DOUBLE TAP, Boss = SWIPE DOWN
++ BOSS). Tap to continue. The boss card also reveals the BOSS button.
 For the next 5 encounters, the new rule appears more often.
 
 ## Scoring
@@ -94,7 +142,8 @@ For the next 5 encounters, the new rule appears more often.
 
 ## Screens
 - Menu: title BRO NOD, tagline, Play, best score, How to play.
-- Game HUD: score, combo, 3 sweat drops, your car icon.
+- Game HUD: score, combo, 3 sweat drops, your car icon, BOSS button
+  (bottom-right, only once the boss rule has unlocked).
 - Game over: social death sequence, then score, best, rank title,
   Share, Retry.
 
@@ -107,6 +156,7 @@ Rank titles:
 
 ## Not in v1
 - Cars / Highway mode (same-car flash and nod): later update.
+- A setting to turn tutorial hints off: later update.
 
 ## Tone
 Deadpan and affectionate. The joke is that the rules are real.

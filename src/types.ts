@@ -1,6 +1,9 @@
 /** A gesture the input system can detect. */
 export type NodAction = 'UP_NOD' | 'DOWN_NOD' | 'DOUBLE_NOD' | 'BOSS_NOD';
 
+/** Which way a nod starts, known the instant a swipe is detected (before it resolves). */
+export type NodDirection = 'UP' | 'DOWN';
+
 /** What a rule expects. IGNORE means "don't nod"; the input never emits it. */
 export type ExpectedAction = NodAction | 'IGNORE';
 

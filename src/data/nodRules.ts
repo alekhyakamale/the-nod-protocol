@@ -63,3 +63,6 @@ export const NOD_RULES: readonly NodRule[] = [
 
 /** Caption shown when the decision window closes with no nod and one was needed. */
 export const MISSED_CAPTION = '...bro?';
+
+/** Caption for a BOSS tap ('strayBoss') during a decision window with no boss-type guy. */
+export const STRAY_BOSS_CAPTION = "He's not the boss, bro.";

@@ -1,5 +1,5 @@
 /**
- * Stops browser behaviour that fights swipes and long presses.
+ * Stops browser behaviour that fights swipes and taps.
  * CSS in public/style.css handles scrolling, pull-to-refresh, double-tap zoom and text selection;
  * this covers what CSS can't: the long-press context menu and iOS Safari pinch-zoom.
  */

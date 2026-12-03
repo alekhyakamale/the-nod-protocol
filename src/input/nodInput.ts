@@ -1,40 +1,44 @@
 import { Events, Input, Scenes, type Scene } from 'phaser';
-import type { NodAction } from '../types';
-import { GestureTracker, type GestureConfig } from './gestureTracker';
+import type { NodAction, NodDirection } from '../types';
+import { BossButton } from './bossButton';
+import { GestureTracker, type GestureConfig, type GestureEvent } from './gestureTracker';
+import { keyEvents, type BossKeyMode } from './keyActions';
 
 /** Every input threshold in one place. Distances are game pixels (720-wide canvas), times are ms. */
 export const INPUT_CONFIG: GestureConfig = {
     swipeMinDistance: 50,
     swipeMaxDuration: 300,
     tapMaxMovement: 20,
+    tapMaxDuration: 300,
     doubleTapMaxGap: 300,
-    longPressDuration: 400,
-};
-
-/** Desktop keys, by KeyboardEvent.code. */
-const KEY_ACTIONS: Readonly<Record<string, NodAction>> = {
-    ArrowUp: 'UP_NOD',
-    KeyW: 'UP_NOD',
-    ArrowDown: 'DOWN_NOD',
-    KeyS: 'DOWN_NOD',
-    KeyD: 'DOUBLE_NOD',
-    KeyB: 'BOSS_NOD',
+    bossTapWindow: 400,
 };
 
 const NOD_EVENT = 'nod';
+const NOD_START_EVENT = 'nodStart';
+const STRAY_BOSS_EVENT = 'strayBoss';
 
-export type NodListener = (action: NodAction) => void;
+/** The final action, and when its nod started (performance.now() ms). */
+export type NodListener = (action: NodAction, startedAt: number) => void;
+/** A nod has started; its final action may follow later (a swipe down waits for BOSS). */
+export type NodStartListener = (direction: NodDirection, time: number) => void;
+/** BOSS was tapped (or B pressed) while boss input is off. Not a nod. */
+export type StrayBossListener = (time: number) => void;
 
 /**
- * Listens to a scene's pointer and keyboard input and emits a single 'nod' event
- * with a NodAction. Cleans itself up when the scene shuts down.
+ * Listens to a scene's pointer and keyboard input and emits 'nodStart', 'nod' and 'strayBoss'.
+ * Owns the BOSS button. Starts with the button hidden and boss input off (swipe down is instant).
+ * Cleans itself up when the scene shuts down.
  */
 export class NodInput {
     private readonly emitter = new Events.EventEmitter();
     private readonly tracker = new GestureTracker(INPUT_CONFIG);
+    private readonly bossButton: BossButton;
     private readonly handledKeyEvents = new WeakSet<KeyboardEvent>();
 
     constructor(private readonly scene: Scene) {
+        this.bossButton = new BossButton(scene);
+        this.bossButton.setVisible(false);
         this.addListeners();
         scene.events.once(Scenes.Events.SHUTDOWN, this.destroy, this);
     }
@@ -47,11 +51,38 @@ export class NodInput {
         this.emitter.off(NOD_EVENT, listener);
     }
 
+    onNodStart(listener: NodStartListener): void {
+        this.emitter.on(NOD_START_EVENT, listener);
+    }
+
+    offNodStart(listener: NodStartListener): void {
+        this.emitter.off(NOD_START_EVENT, listener);
+    }
+
+    onStrayBoss(listener: StrayBossListener): void {
+        this.emitter.on(STRAY_BOSS_EVENT, listener);
+    }
+
+    offStrayBoss(listener: StrayBossListener): void {
+        this.emitter.off(STRAY_BOSS_EVENT, listener);
+    }
+
+    /** On only while the open decision window contains a boss-type guy; off when it closes. */
+    setBossEnabled(enabled: boolean): void {
+        this.tracker.setBossEnabled(enabled);
+    }
+
+    /** Show from the boss NEW RULE card onwards. A hidden button's area is ordinary swipe space. */
+    setBossButtonVisible(visible: boolean): void {
+        this.bossButton.setVisible(visible);
+    }
+
     destroy(): void {
         this.removeListeners();
         this.scene.events.off(Scenes.Events.SHUTDOWN, this.destroy, this);
         this.emitter.removeAllListeners();
         this.tracker.reset();
+        this.bossButton.destroy();
     }
 
     private addListeners(): void {
@@ -75,19 +106,26 @@ export class NodInput {
     }
 
     private handlePointerDown(pointer: Input.Pointer): void {
-        this.tracker.down(pointer.id, pointer.x, pointer.y, performance.now());
+        const now = performance.now();
+        // A touch that starts on the BOSS button never reaches the swipe / tap tracker.
+        if (this.bossButton.contains(pointer.x, pointer.y)) {
+            this.bossButton.showPress();
+            this.emitAll(this.tracker.bossTap(now));
+            return;
+        }
+        this.emitAll(this.tracker.down(pointer.id, pointer.x, pointer.y, now));
     }
 
     private handlePointerMove(pointer: Input.Pointer): void {
-        this.emit(this.tracker.move(pointer.id, pointer.x, pointer.y, performance.now()));
+        this.emitAll(this.tracker.move(pointer.id, pointer.x, pointer.y, performance.now()));
     }
 
     private handlePointerUp(pointer: Input.Pointer): void {
-        this.emit(this.tracker.up(pointer.id, pointer.x, pointer.y, performance.now()));
+        this.emitAll(this.tracker.up(pointer.id, pointer.x, pointer.y, performance.now()));
     }
 
     private handleUpdate(): void {
-        this.emit(this.tracker.update(performance.now()));
+        this.emitAll(this.tracker.update(performance.now()));
     }
 
     private handleKeyDown(event: KeyboardEvent): void {
@@ -99,10 +137,22 @@ export class NodInput {
         if (this.handledKeyEvents.has(event)) return;
         this.handledKeyEvents.add(event);
         if (event.repeat) return; // holding a key gives one nod
-        this.emit(KEY_ACTIONS[event.code] ?? null);
+        const now = performance.now();
+        this.emitAll(this.tracker.update(now)); // settle a waiting swipe down first
+        this.emitAll(keyEvents(event.code, now, this.bossKeyMode()));
     }
 
-    private emit(action: NodAction | null): void {
-        if (action) this.emitter.emit(NOD_EVENT, action);
+    /** The B key mirrors the button: a boss nod while boss input is on, else a stray tap if the button shows. */
+    private bossKeyMode(): BossKeyMode {
+        if (this.tracker.isBossEnabled()) return 'nod';
+        return this.bossButton.isVisible() ? 'stray' : 'none';
+    }
+
+    private emitAll(events: readonly GestureEvent[]): void {
+        for (const event of events) {
+            if (event.kind === 'start') this.emitter.emit(NOD_START_EVENT, event.direction, event.time);
+            else if (event.kind === 'nod') this.emitter.emit(NOD_EVENT, event.action, event.startedAt);
+            else this.emitter.emit(STRAY_BOSS_EVENT, event.time);
+        }
     }
 }
