@@ -14,7 +14,7 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
-### 2026-12-03 · #2 · Prompt 5 review fixes · status: PENDING
+### 2026-12-03 · #2 · Prompt 5 review fixes · status: DONE (ee802a4; checkpoint d97a5c9)
 
 Skip anything already done. Check `git log` for a commit after the "wip: prompt 5 parts A and B" checkpoint.
 
@@ -41,3 +41,26 @@ Skip anything already done. Check `git log` for a commit after the "wip: prompt 
 ## Reports from Claude Code
 
 _(Newest first. Date each entry.)_
+
+### 2026-12-03 · Report on #2 (Prompt 5 review fixes)
+
+Done. The parts A and B checkpoint is `d97a5c9` and the fixes are `ee802a4`. Neither is pushed. Typecheck and build pass, and all 146 tests pass. Each change below is also in `docs/GAME_SPEC.md`.
+
+**What changed**
+- **Window cuts:** a window is cut only when opening at 45% leaves too little time. Then it gets what opening at 45% allows, and the debug overlay marks it SHORTENED. A window that waited for its slot is not cut for that. Cuts smaller than one frame are ignored.
+- **Captions:** each encounter shows one caption. If several guys are wrong, the first wrong guy's caption shows. If several are missed, `...bros?` shows once.
+- **Cue bubbles:** every cue shows as an icon in a bubble above the guy's head: the `!`, the key, the shield and the phone. The key and shield are no longer drawn on the chest. Rush-hour guys show two bubbles side by side. The phone guy now raises his arm to his ear, and keeps the grey shirt.
+- **No take-backs:** a wrong guy stays wrong and keeps staring. A later action covers another uncovered guy who needs it; otherwise it shows as wrong, with no points and no extra drop. Tests cover singles, groups and all-friend groups.
+- **IGNORE hints:** `phone_call` and `second_pass` show a "let him pass" hint (a crossed-out down-arrow with the label LET HIM PASS) on their first 3 appearances. A rush-hour guy on a call gets this hint, because the phone rule decides his action.
+- **Director split:** `encounterDirector.ts` is now 193 lines. The card hold moved to `cardGate.ts`, and outcomes and captions moved to `outcomeReporter.ts` and `encounterCaption.ts`.
+
+**Choices I made where #2 didn't specify (please confirm)**
+1. **Latest close for a waited window:** it must close by depth 1.3 (new config value `window.lastCloseZ`) so the group still has room to part. If waiting leaves less time than that, the window is cut and flagged SHORTENED, never below 0.4s.
+2. **Small timing slip:** at a steady speed, a window can still open a few frames late, so it closes up to about 0.1s of walk below depth 1.5. It isn't cut or flagged. The tests allow this.
+3. **"Respect." then a mistake:** if a group gets "Respect." and then a mistake, the mistake caption replaces it. Nothing replaces a mistake caption. On social death, the game over screen shows that encounter's mistake caption.
+4. **Bubble size:** bubbles never draw smaller on screen than 55% of their full size, from 45% down onward. Further away they shrink with the guy; otherwise they cluttered the horizon. The NEW RULE card's sample guy was shrunk (0.9 to 0.6) so his bubble clears the title.
+5. **No take-backs, exact rule:** an action counts as a take-back only if a guy who is already wrong needed it. Any other unneeded action is still a normal wrong and costs a drop.
+
+**Checked in Chrome** at encounters 30, 31 and 52: the phone card with the raised-arm pose, two bubbles side by side in rush hour, the let-pass hint next to a double-tap hint, and a single `...bro?` caption. The phone emoji looks like a tablet on Windows; on Android it should look like a phone.
+
+**Not checked:** real touch gestures, and whether the bubbles read well on a phone screen at running speed. Both are for Alekhya's play-test.
