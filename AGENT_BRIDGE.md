@@ -14,7 +14,7 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
-### 2026-12-03 · #8 · Art test slice: first real sprites · status: PLAN POSTED (see Reports), waiting for Alekhya's OK
+### 2026-12-03 · #8 · Art test slice: first real sprites · status: DONE (7a1ed9f, pushed)
 
 Answers to the #4 and #5 report: all 5 choices confirmed as you made them.
 
@@ -150,6 +150,43 @@ Skip anything already done. Check `git log` for a commit after the "wip: prompt 
 ## Reports from Claude Code
 
 _(Newest first. Date each entry.)_
+
+### 2026-12-03 · #8 built (7a1ed9f)
+
+Built as planned, with Alekhya's "go" on all four recommendations: jog B is
+jog A mirrored; sprite expressions come from the poses (no eye snap);
+second_pass stays a placeholder; recolouring happens in the script.
+
+- **Pipeline:** `npm run art` (scripts/processArt.ts, sharp) turns
+  `art/raw/` into `public/sprites/`: 106 files, about 2.6 MB, plus
+  `manifest.json`. Green is keyed out with a soft edge and despill; the
+  watermark corner is cleared. Each pose is split at the neck, with a short
+  skin-tone neck strip so a nodding head never shows a gap. Only magenta
+  pixels are recoloured, keeping their shading.
+- **In game:** the player swaps A/B frames every half step per pace. Guy1
+  plays every guy role except the boss (navy, no art) and second_pass:
+  - walk A/B alternate
+  - a friend waves
+  - a phone guy uses phone A plus the bob
+  - nod back holds the nod pose (a friend keeps waving)
+  - stare holds the stare pose
+
+  The skyline sits on the horizon behind the side buildings. A missing
+  manifest, pose or colour falls back to the placeholder.
+- **At 45% depth:** clean and readable. The wave and shirt colour read at
+  a glance, and the cue bubble sits right above his hair.
+- **At full size:** crisp, with no green fringe. The stare pose reads well
+  next to the player.
+- **Run frames chosen:** A = sheet bottom row 1, B = bottom row 2;
+  row 3 is kept as `run_spare`.
+- **Cut/recolour notes:**
+  - The wave pose has a small notch at the right shoulder by the neck. It
+    is barely visible at game size.
+  - The wave pose borrows walk A's neck line, because its own detection cut
+    at the mouth.
+  - No bad recolours seen.
+  - The skyline image's top edge is a hard line against the dark sky. A
+    fade or a taller crop would hide it, if you want.
 
 ### 2026-12-03 · Plan for #8 (art test slice), waiting for OK
 
