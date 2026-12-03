@@ -34,7 +34,9 @@ export class EncounterCaption {
     private wrong(outcomes: readonly WindowOutcome[], ruleOf: (guy: number) => NodRule): PickedCaption | null {
         const first = outcomes.find((o) => o.kind === 'wrong');
         if (first?.kind !== 'wrong') return null;
-        const text = first.stray ? STRAY_BOSS_CAPTION : ruleOf(first.guy).wrongCaption;
+        const rule = ruleOf(first.guy);
+        // A BOSS tap with no swipe down, on the boss himself, gets his own caption, not "He's not the boss".
+        const text = first.stray && rule.correct !== 'BOSS_NOD' ? STRAY_BOSS_CAPTION : rule.wrongCaption;
         return { text, kind: 'wrong', guy: first.guy, mistake: true };
     }
 

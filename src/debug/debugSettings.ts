@@ -9,13 +9,29 @@ export const DEBUG_START = {
     step: 5,
 } as const;
 
-interface DebugState {
+export interface DebugState {
+    /** The overlay is showing (?debug, or toggled with the backtick / 0 key). */
     enabled: boolean;
+    /** The page was opened with ?debug. Practice tools (no death) need it; the toggle key can't set it. */
+    fromUrl: boolean;
     /** Encounter number the next run starts at. */
     startEncounter: number;
+    /** No-death practice switch (only counts with fromUrl). */
+    noDeath: boolean;
 }
 
-export const debugState: DebugState = { enabled: false, startEncounter: 1 };
+export const debugState: DebugState = { enabled: false, fromUrl: false, startEncounter: 1, noDeath: false };
+
+/** No-death practice is on: only ever with ?debug in the URL. */
+export function noDeathActive(state: DebugState = debugState): boolean {
+    return state.fromUrl && state.noDeath;
+}
+
+/** Flip no-death practice. Does nothing without ?debug. Returns whether it is now on. */
+export function toggleNoDeath(state: DebugState = debugState): boolean {
+    if (state.fromUrl) state.noDeath = !state.noDeath;
+    return noDeathActive(state);
+}
 
 /** True if the query string has a 'debug' parameter (?debug, ?debug=1, ?x=1&debug). */
 export function hasDebugParam(search: string): boolean {
@@ -34,6 +50,15 @@ export function stepStart(current: number, direction: 1 | -1): number {
     return clampStart(next);
 }
 
-export function initDebugFromUrl(search: string): void {
-    debugState.enabled = hasDebugParam(search);
+export function initDebugFromUrl(search: string, state: DebugState = debugState): void {
+    state.fromUrl = hasDebugParam(search);
+    state.enabled = state.fromUrl;
+    if (!state.fromUrl) state.noDeath = false;
+}
+
+/** Correct reads, wrong and missed this run (shown in the overlay). */
+export interface RunTally {
+    correct: number;
+    wrong: number;
+    missed: number;
 }

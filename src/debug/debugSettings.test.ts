@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampStart, DEBUG_START, hasDebugParam, stepStart } from './debugSettings';
+import { clampStart, DEBUG_START, hasDebugParam, initDebugFromUrl, noDeathActive, stepStart, toggleNoDeath, type DebugState } from './debugSettings';
 
 describe('hasDebugParam', () => {
     it('is on for ?debug in any form', () => {
@@ -12,6 +12,27 @@ describe('hasDebugParam', () => {
         expect(hasDebugParam('')).toBe(false);
         expect(hasDebugParam('?debugger=1')).toBe(false);
         expect(hasDebugParam('?debug=0')).toBe(false);
+    });
+});
+
+describe('no-death practice', () => {
+    const fresh = (): DebugState => ({ enabled: false, fromUrl: false, startEncounter: 1, noDeath: false });
+
+    it('toggles on and off with ?debug', () => {
+        const state = fresh();
+        initDebugFromUrl('?debug', state);
+        expect(toggleNoDeath(state)).toBe(true);
+        expect(noDeathActive(state)).toBe(true);
+        expect(toggleNoDeath(state)).toBe(false);
+    });
+
+    it('can never be on without ?debug, even with the overlay toggled on by key', () => {
+        const state = fresh();
+        initDebugFromUrl('', state);
+        state.enabled = true; // the backtick key shows the overlay
+        expect(toggleNoDeath(state)).toBe(false);
+        state.noDeath = true; // even if the switch were set somehow
+        expect(noDeathActive(state)).toBe(false);
     });
 });
 

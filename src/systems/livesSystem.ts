@@ -10,6 +10,8 @@ export class LivesSystem {
     private drops: number;
     private streak = 0;
     private readonly lostPerEncounter = new Map<number, number>();
+    /** Drops never go below this: 0 normally, 1 in no-death practice (debug only). */
+    floor = 0;
 
     constructor(private readonly config: LivesConfig = GAME_CONFIG.lives) {
         this.drops = config.start;
@@ -23,13 +25,16 @@ export class LivesSystem {
         return this.drops <= 0;
     }
 
-    /** Lose one drop for this encounter (unless it has hit its cap) and reset the streak. Returns true if a drop was lost. */
+    /**
+     * Lose one drop for this encounter (unless it has hit its cap) and reset the streak. Returns true
+     * if the loss counted, even if the floor kept the drop.
+     */
     loseOne(encounter: number): boolean {
         this.streak = 0;
         const lost = this.lostPerEncounter.get(encounter) ?? 0;
         if (lost >= this.config.maxDropsPerEncounter) return false;
         this.lostPerEncounter.set(encounter, lost + 1);
-        this.drops = Math.max(0, this.drops - 1);
+        this.drops = Math.max(this.floor, this.drops - 1);
         return true;
     }
 

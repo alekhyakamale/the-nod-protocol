@@ -101,8 +101,14 @@ export class EncounterDirector {
         this.showTimer(now);
     }
 
+    /** A nod started, or (held) a BOSS tap is waiting for its swipe down: windows wait for it to resolve. */
     handleNodStart(): void {
         this.pendingStarts += 1;
+    }
+
+    /** A waiting BOSS tap resolved (to BOSS_NOD or strayBoss). */
+    handleBossReleased(): void {
+        this.pendingStarts = Math.max(0, this.pendingStarts - 1);
     }
 
     /** A resolved nod, judged by the window its nodStart fell in. With none, it only animates. */

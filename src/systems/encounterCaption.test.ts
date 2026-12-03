@@ -30,7 +30,8 @@ describe('EncounterCaption: one caption per encounter', () => {
         expect(caption.pick([{ kind: 'missed', guy: 1 }], ruleOf)).toMatchObject({ text: '...bro?', mistake: true });
     });
 
-    it('a stray BOSS tap shows the stray caption', () => {
-        expect(new EncounterCaption().pick([wrong(0, true)], rules('boss'))?.text).toBe("He's not the boss, bro.");
+    it('a stray BOSS tap shows the stray caption, or the boss\'s own caption if it lands on the boss', () => {
+        expect(new EncounterCaption().pick([wrong(0, true)], rules('friend'))?.text).toBe("He's not the boss, bro.");
+        expect(new EncounterCaption().pick([wrong(0, true)], rules('boss'))?.text).toBe('Respect the boss.');
     });
 });

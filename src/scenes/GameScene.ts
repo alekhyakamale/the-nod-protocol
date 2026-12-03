@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { DebugOverlay } from '../debug/DebugOverlay';
-import { debugState } from '../debug/debugSettings';
+import { debugState, noDeathActive, type RunTally } from '../debug/debugSettings';
 import { GAME_CONFIG } from '../data/gameConfig';
 import { NodInput } from '../input/nodInput';
 import { CaptionPopups, showFeedback } from '../objects/feedback';
@@ -40,6 +40,10 @@ export class GameScene extends Scene {
     private debug!: DebugOverlay;
     private captions!: CaptionPopups;
     private over = false;
+    /** Correct reads, wrong and missed this run (debug overlay). */
+    private tally: RunTally = { correct: 0, wrong: 0, missed: 0 };
+    /** No-death practice was on at some point: never saves best score or Respect. */
+    private practice = false;
 
     constructor() {
         super(SceneKeys.Game);
@@ -47,6 +51,8 @@ export class GameScene extends Scene {
 
     create(): void {
         this.over = false;
+        this.tally = { correct: 0, wrong: 0, missed: 0 };
+        this.practice = false;
         this.lives = new LivesSystem();
         this.score = new ScoreSystem();
         this.captions = new CaptionPopups();
@@ -64,6 +70,7 @@ export class GameScene extends Scene {
     }
 
     update(_time: number, deltaMs: number): void {
+        this.syncPractice();
         if (this.director.isPaused) return; // a NEW RULE card is up: the world and the game clock wait
         const step = Math.min(deltaMs / 1000, MAX_STEP_SECONDS);
         this.director.removePassed(this.scroller.update(step));
@@ -89,6 +96,7 @@ export class GameScene extends Scene {
         input.onNodStart((direction) => this.handleNodStart(direction));
         input.onNod((action, startedAt) => this.handleNod(action, startedAt));
         input.onStrayBoss((time) => this.director.handleStrayBoss(time));
+        input.onBossHold((held) => (held ? this.director.handleNodStart() : this.director.handleBossReleased()));
         return input;
     }
 
@@ -107,6 +115,7 @@ export class GameScene extends Scene {
 
     private applyOutcome(outcome: WindowOutcome, guy: Guy | null, encounter: number): void {
         if (this.over) return;
+        this.tally[outcome.kind] += 1;
         if (outcome.kind === 'correct') this.scoreCorrect(guy);
         else this.penalize(outcome, guy, encounter);
         this.refreshHud();
@@ -123,9 +132,22 @@ export class GameScene extends Scene {
     private penalize(outcome: WindowOutcome, guy: Guy | null, encounter: number): void {
         this.score.breakCombo();
         if (outcome.kind === 'wrong' && !outcome.costsDrop) this.lives.breakStreak();
-        else this.lives.loseOne(encounter);
+        else this.loseDrop(encounter);
         guy?.stare(outcome.kind === 'wrong');
         if (this.lives.isDead) this.endRun(this.captions.lastMistake);
+    }
+
+    /** In no-death practice a drop the floor keeps still flashes as if lost. */
+    private loseDrop(encounter: number): void {
+        const before = this.lives.lives;
+        if (this.lives.loseOne(encounter) && this.lives.lives === before) this.hud.flashKeptDrop(before);
+    }
+
+    /** No death (debug only) can be switched mid-run; a run that ever used it is a practice run. */
+    private syncPractice(): void {
+        const noDeath = noDeathActive();
+        this.lives.floor = noDeath ? 1 : 0;
+        this.practice ||= noDeath;
     }
 
     /** The encounter's one caption; a mistake caption replaces its 'Respect.'. */
@@ -154,6 +176,7 @@ export class GameScene extends Scene {
             maxGroupSize: difficultyAt(Math.max(1, info.encounter)).maxGroupSize,
             bossWaiting: this.progress.bossWaiting,
             unlocked: availableRules(Math.max(1, info.encounter)).map((rule) => rule.id),
+            tally: this.tally,
         });
     }
 
@@ -163,7 +186,7 @@ export class GameScene extends Scene {
         this.director.stop();
         this.scroller.halt();
         this.player.stopWalking();
-        const data: GameOverData = { score: this.score.score, caption };
+        const data: GameOverData = { score: this.score.score, caption, practice: this.practice };
         this.time.delayedCall(GAME_CONFIG.feedback.gameOverDelayMs, () => this.scene.start(SceneKeys.GameOver, data));
     }
 }

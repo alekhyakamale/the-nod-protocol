@@ -9,7 +9,7 @@ const CONFIG: GestureConfig = {
     tapMaxMovement: 20,
     tapMaxDuration: 300,
     doubleTapMaxGap: 300,
-    bossTapWindow: 400,
+    bossTapWindow: 700,
 };
 
 const ID = 1;
@@ -117,35 +117,72 @@ describe('boss on', () => {
         tracker.setBossEnabled(true);
     });
 
-    it('swipe down alone starts at once and resolves to DOWN_NOD after 400ms', () => {
+    it('swipe down alone starts at once and resolves to DOWN_NOD after 700ms', () => {
         const events = swipe(60, 100);
         expect(starts(events)).toEqual(['DOWN']);
         expect(nods(events)).toEqual([]);
-        expect(tracker.update(100 + 399)).toEqual([]);
-        expect(tracker.update(100 + 400)).toEqual([{ kind: 'nod', action: 'DOWN_NOD', startedAt: 100 }]);
+        expect(tracker.update(100 + 699)).toEqual([]);
+        expect(tracker.update(100 + 700)).toEqual([{ kind: 'nod', action: 'DOWN_NOD', startedAt: 100 }]);
         expect(tracker.update(2000)).toEqual([]);
     });
 
     it('swipe down then BOSS tap gives BOSS_NOD, started at the swipe', () => {
         swipe(60, 100);
-        expect(tracker.bossTap(100 + 250)).toEqual([{ kind: 'nod', action: 'BOSS_NOD', startedAt: 100 }]);
+        expect(tracker.bossTap(100 + 650)).toEqual([{ kind: 'nod', action: 'BOSS_NOD', startedAt: 100 }]);
         expect(tracker.update(2000)).toEqual([]);
     });
 
-    it('BOSS tap alone gives nothing', () => {
-        expect(tracker.bossTap(100)).toEqual([]);
-        expect(tracker.update(2000)).toEqual([]);
+    it('BOSS tap then swipe down gives BOSS_NOD, started at the tap', () => {
+        expect(tracker.bossTap(100)).toEqual([{ kind: 'bossHeld', time: 100 }]);
+        const events = swipe(60, 100 + 650);
+        expect(starts(events)).toEqual(['DOWN']);
+        expect(events).toContainEqual({ kind: 'nod', action: 'BOSS_NOD', startedAt: 100 });
+        expect(events[events.length - 1]).toEqual({ kind: 'bossReleased' });
+        expect(tracker.update(3000)).toEqual([]);
     });
 
-    it('BOSS tap before the swipe gives nothing (swipe resolves to DOWN_NOD)', () => {
-        expect(tracker.bossTap(50)).toEqual([]);
-        swipe(60, 100);
-        expect(nods(tracker.update(100 + 400))).toEqual(['DOWN_NOD']);
+    it('BOSS tap alone waits 700ms, then is a strayBoss at the tap time', () => {
+        tracker.bossTap(100);
+        expect(tracker.update(100 + 699)).toEqual([]);
+        expect(tracker.update(100 + 700)).toEqual([{ kind: 'strayBoss', time: 100 }, { kind: 'bossReleased' }]);
+        expect(tracker.update(3000)).toEqual([]);
     });
 
-    it('BOSS tap after the window gives DOWN_NOD, never BOSS_NOD', () => {
+    it('BOSS tap then a swipe down too late: strayBoss, then the swipe waits on its own', () => {
+        tracker.bossTap(100);
+        const events = swipe(60, 100 + 800);
+        expect(events.filter((e) => e.kind === 'strayBoss')).toEqual([{ kind: 'strayBoss', time: 100 }]);
+        expect(nods(events)).toEqual([]);
+        expect(nods(tracker.update(900 + 700))).toEqual(['DOWN_NOD']);
+    });
+
+    it('BOSS tap then a swipe up or a double tap: strayBoss first, then that nod', () => {
+        tracker.bossTap(100);
+        const up = swipe(-60, 300);
+        expect(up.map((e) => e.kind)).toEqual(['strayBoss', 'bossReleased', 'start', 'nod']);
+        tracker.bossTap(1000);
+        tap(1100);
+        const double = tap(1300);
+        expect(double.map((e) => e.kind)).toEqual(['strayBoss', 'bossReleased', 'nod']);
+    });
+
+    it('a second BOSS tap while one waits changes nothing', () => {
+        tracker.bossTap(100);
+        expect(tracker.bossTap(300)).toEqual([]);
+        expect(swipe(60, 500)).toContainEqual({ kind: 'nod', action: 'BOSS_NOD', startedAt: 100 });
+    });
+
+    it('a waiting BOSS tap keeps its window after boss is turned off', () => {
+        tracker.bossTap(100);
+        tracker.setBossEnabled(false);
+        expect(swipe(60, 600)).toContainEqual({ kind: 'nod', action: 'BOSS_NOD', startedAt: 100 });
+    });
+
+    it('BOSS tap after the window gives DOWN_NOD, then waits for a swipe of its own', () => {
         swipe(60, 100);
-        expect(nods(tracker.bossTap(100 + 400))).toEqual(['DOWN_NOD']);
+        const events = tracker.bossTap(100 + 700);
+        expect(nods(events)).toEqual(['DOWN_NOD']);
+        expect(events[events.length - 1]).toEqual({ kind: 'bossHeld', time: 800 });
     });
 
     it('swipe up and double tap never wait', () => {
@@ -163,14 +200,14 @@ describe('boss on', () => {
     it('turning boss off lets a waiting swipe down keep its window', () => {
         swipe(60, 100);
         tracker.setBossEnabled(false); // the boss window closed just after the swipe
-        expect(nods(tracker.bossTap(100 + 300))).toEqual(['BOSS_NOD']);
+        expect(nods(tracker.bossTap(100 + 600))).toEqual(['BOSS_NOD']);
     });
 
     it('after boss is turned off, a waiting swipe down still resolves to DOWN_NOD on time', () => {
         swipe(60, 100);
         tracker.setBossEnabled(false);
-        expect(tracker.update(100 + 399)).toEqual([]);
-        expect(nods(tracker.update(100 + 400))).toEqual(['DOWN_NOD']);
+        expect(tracker.update(100 + 699)).toEqual([]);
+        expect(nods(tracker.update(100 + 700))).toEqual(['DOWN_NOD']);
     });
 });
 

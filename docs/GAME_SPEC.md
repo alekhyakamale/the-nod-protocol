@@ -104,10 +104,11 @@ the guy walks past. (Later on mobile: a rewarded ad.)
 | UP_NOD     | swipe up                                 | ArrowUp / W   |
 | DOWN_NOD   | swipe down                               | ArrowDown / S |
 | DOUBLE_NOD | double tap                               | D             |
-| BOSS_NOD   | swipe down, then tap BOSS within 400ms   | B             |
+| BOSS_NOD   | swipe down and tap BOSS, in either order, within 700ms | B |
 | IGNORE     | do nothing                               | do nothing    |
-A single tap does nothing. A long press does nothing. Tapping BOSS
-without a swipe down first (or more than 400ms after it) does nothing.
+A single tap does nothing. A long press does nothing. A BOSS tap with
+no swipe down within 700ms (either side) makes no boss nod: it is a
+'strayBoss' (see below).
 
 BOSS button: on screen, bottom-right corner, within thumb reach. A touch
 that starts on it never counts as a swipe or a tap of a double tap.
@@ -122,12 +123,21 @@ Boss input (setBossEnabled), separate from visibility:
 - The game turns it ON only while the open decision window needs it
   (a window whose group contains a boss-type guy), and OFF again when
   that window closes. Before the boss rule unlocks it is never on.
-- Turning it off affects only new swipes: a swipe down already waiting
-  keeps its 400ms, and a BOSS tap in that time still makes BOSS_NOD.
+- While it is on, either order works: swipe down then BOSS, or BOSS
+  then swipe down, within 700ms of each other (bossTapWindow in
+  INPUT_CONFIG). A BOSS tap first starts a pending boss action: a swipe
+  down within 700ms makes BOSS_NOD (started at the BOSS tap). If none
+  comes, or another gesture (swipe up, double tap) comes first, it
+  becomes a 'strayBoss' at the time of the tap. A second BOSS tap while
+  one is pending changes nothing.
+- Turning it off affects only new input: a swipe down or a BOSS tap
+  already waiting keeps its 700ms and can still make BOSS_NOD.
 - A BOSS tap while boss input is off (and no swipe down is waiting)
-  emits 'strayBoss', not a nod. If a decision window is open, the game
-  counts it as a wrong answer with the caption "He's not the boss,
-  bro."; otherwise it is ignored.
+  emits 'strayBoss' at once, not a nod.
+- A 'strayBoss' inside a decision window counts as a wrong answer, with
+  the caption "He's not the boss, bro." (or, if the wrong lands on the
+  boss himself, his own caption "Respect the boss."); outside a window
+  it is ignored.
 - The B key does the same as a full boss gesture: BOSS_NOD while boss
   input is on, 'strayBoss' while it is off and the BOSS button is
   visible, nothing while the button is hidden.
@@ -137,13 +147,16 @@ Boss input (setBossEnabled), separate from visibility:
   so the player's nod animation starts straight away.
 - UP_NOD and DOUBLE_NOD resolve immediately. So does DOWN_NOD while
   boss input is off.
-- While boss input is on (a boss window is open), a swipe down resolves 400ms later: BOSS_NOD
-  if BOSS was tapped in that time, otherwise DOWN_NOD.
+- While boss input is on (a boss window is open), a swipe down resolves 700ms later: BOSS_NOD
+  if BOSS was tapped in that time, otherwise DOWN_NOD. A swipe down
+  that completes a pending BOSS tap resolves to BOSS_NOD at once.
 - The judge uses the resolved action, and counts it if its nodStart
-  happened inside the decision window. If the window closes while a
-  swipe down is still waiting, the judge waits for it to resolve
-  before calling the encounter missed. (It resolves within 400ms,
-  even if boss input has been turned off in the meantime.)
+  (for a BOSS-first boss nod, the BOSS tap) happened inside the
+  decision window. If the window closes while a swipe down or a BOSS
+  tap is still waiting, the judge waits for it to resolve before
+  calling the encounter missed (settleMaxMs 800ms, longer than the
+  700ms boss window, even if boss input has been turned off in the
+  meantime).
 - Decision windows run on the game clock, which only advances while
   the game is running: if the app is backgrounded or the browser
   stalls, the window pauses with the world instead of expiring unseen.
@@ -346,6 +359,17 @@ Rank titles:
   A run started past a pace threshold starts at that pace with no
   phase banner.
 - Touches on its panel never count as nods.
+- A running tally for the run: correct reads, wrong and missed.
+- No-death practice (a 'No death: on/off' touch button): only when the
+  page was opened with ?debug. The backtick / 0 key can show the
+  overlay without it, but then the button is not there and no-death
+  can never be on. While on, mistakes behave exactly as usual (caption,
+  stare, sound, combo and streak reset, the drop dims), but sweat drops
+  never go below 1: at 1 drop the last drop dims and comes back, and
+  social death never happens. It can be switched mid-run. A run that
+  had it on at any point is a practice run: it never saves the best
+  score or Respect (GameOverData.practice; saving arrives in Prompt 6),
+  and its game over screen says "Practice run: not saved".
 
 ## Not in v1
 - Cars / Highway mode (same-car flash and nod): later update. All

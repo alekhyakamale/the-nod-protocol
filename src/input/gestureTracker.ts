@@ -8,19 +8,23 @@ export interface GestureConfig {
     /** A press held longer than this is not a tap (so a long press does nothing). */
     tapMaxDuration: number;
     doubleTapMaxGap: number;
-    /** How long a swipe down waits for a BOSS tap before resolving to DOWN_NOD. */
+    /** While boss input is on: how far apart the swipe down and the BOSS tap may be, in either order. */
     bossTapWindow: number;
 }
 
 /**
  * 'start': a swipe was detected; the nod animation can begin.
  * 'nod': the final, certain action. startedAt is when the nod began (the swipe or tap time).
- * 'strayBoss': BOSS was tapped while boss input is off. Not a nod.
+ * 'strayBoss': a BOSS tap that made no boss nod (time: when BOSS was tapped). Not a nod.
+ * 'bossHeld' / 'bossReleased': a BOSS tap is waiting for a swipe down, and has resolved (to
+ *   BOSS_NOD or strayBoss). Its window should wait for it, like a swipe down waiting for BOSS.
  */
 export type GestureEvent =
     | { kind: 'start'; direction: NodDirection; time: number }
     | { kind: 'nod'; action: NodAction; startedAt: number }
-    | { kind: 'strayBoss'; time: number };
+    | { kind: 'strayBoss'; time: number }
+    | { kind: 'bossHeld'; time: number }
+    | { kind: 'bossReleased' };
 
 interface ActiveTouch {
     id: number;
@@ -49,6 +53,8 @@ export class GestureTracker {
     private lastTapUpTime: number | null = null;
     /** Start time of a swipe down still waiting for a possible BOSS tap. */
     private pendingDownAt: number | null = null;
+    /** Time of a BOSS tap (boss input on) still waiting for a possible swipe down. */
+    private pendingBossAt: number | null = null;
     private bossOn = false;
 
     constructor(private readonly config: GestureConfig) {}
@@ -58,8 +64,9 @@ export class GestureTracker {
     }
 
     /**
-     * On: a swipe down waits bossTapWindow for a BOSS tap. Off: new swipes down resolve instantly
-     * and a BOSS tap is stray. A swipe down already waiting keeps its window either way.
+     * On: a swipe down waits bossTapWindow for a BOSS tap, and a BOSS tap waits as long for a swipe
+     * down. Off: new swipes down resolve instantly and a BOSS tap is stray. Whatever is already
+     * waiting keeps its window either way.
      */
     setBossEnabled(enabled: boolean): void {
         this.bossOn = enabled;
@@ -95,8 +102,9 @@ export class GestureTracker {
     }
 
     /**
-     * A tap on the BOSS button. Within bossTapWindow of a swipe down it makes BOSS_NOD.
-     * Otherwise it does nothing while boss input is on, and is a strayBoss while it is off.
+     * A tap on the BOSS button. Within bossTapWindow of a swipe down it makes BOSS_NOD. Otherwise,
+     * while boss input is on, it waits bossTapWindow for a swipe down (BOSS_NOD) and becomes a
+     * strayBoss if none comes. While boss input is off it is a strayBoss at once.
      */
     bossTap(time: number): GestureEvent[] {
         const events = this.update(time);
@@ -106,21 +114,24 @@ export class GestureTracker {
             this.pendingDownAt = null;
             return [...events, nod('BOSS_NOD', startedAt)];
         }
-        return this.bossOn ? events : [...events, { kind: 'strayBoss', time }];
+        if (!this.bossOn) return [...events, { kind: 'strayBoss', time }];
+        if (this.pendingBossAt !== null) return events; // already waiting: keep the first tap
+        this.pendingBossAt = time;
+        return [...events, { kind: 'bossHeld', time }];
     }
 
-    /** Resolves a waiting swipe down to DOWN_NOD once the BOSS window has passed. */
+    /** Resolves a waiting swipe down (to DOWN_NOD) or BOSS tap (to strayBoss) once its window has passed. */
     update(time: number): GestureEvent[] {
-        const pending = this.pendingDownAt;
-        if (pending === null || time - pending < this.config.bossTapWindow) return [];
-        return this.resolvePending();
+        const expired = (at: number | null): boolean => at !== null && time - at >= this.config.bossTapWindow;
+        return [...(expired(this.pendingDownAt) ? this.resolvePending() : []), ...(expired(this.pendingBossAt) ? this.resolveBoss() : [])];
     }
 
-    /** Forget any touch in progress, any pending first tap and any waiting swipe down. */
+    /** Forget any touch in progress, any pending first tap and anything waiting for the BOSS window. */
     reset(): void {
         this.active = null;
         this.lastTapUpTime = null;
         this.pendingDownAt = null;
+        this.pendingBossAt = null;
     }
 
     private touchFor(id: number): ActiveTouch | null {
@@ -145,7 +156,13 @@ export class GestureTracker {
     }
 
     private startSwipe(direction: NodDirection, time: number): GestureEvent[] {
-        const events = [...this.resolvePending(), { kind: 'start', direction, time } as const];
+        const bossAt = this.pendingBossAt;
+        if (direction === 'DOWN' && bossAt !== null) {
+            // BOSS was tapped first: this swipe completes the boss nod, started at the tap.
+            this.pendingBossAt = null;
+            return [...this.resolvePending(), { kind: 'start', direction, time }, nod('BOSS_NOD', bossAt), { kind: 'bossReleased' }];
+        }
+        const events = [...this.resolvePending(), ...this.resolveBoss(), { kind: 'start', direction, time } as const];
         if (direction === 'DOWN' && this.bossOn) {
             this.pendingDownAt = time; // wait: a BOSS tap may turn this into BOSS_NOD
             return events;
@@ -160,12 +177,20 @@ export class GestureTracker {
         return [nod('DOWN_NOD', pending)];
     }
 
+    /** A waiting BOSS tap that got no swipe down: a strayBoss at the time it was tapped. */
+    private resolveBoss(): GestureEvent[] {
+        const pending = this.pendingBossAt;
+        if (pending === null) return [];
+        this.pendingBossAt = null;
+        return [{ kind: 'strayBoss', time: pending }, { kind: 'bossReleased' }];
+    }
+
     /** A single tap does nothing; a second tap soon enough after the first is a double nod. */
     private registerTap(touch: ActiveTouch, upTime: number): GestureEvent[] {
         const previous = this.lastTapUpTime;
         if (previous !== null && touch.startTime - previous <= this.config.doubleTapMaxGap) {
             this.lastTapUpTime = null; // a third tap starts a new pair
-            return [...this.resolvePending(), nod('DOUBLE_NOD', upTime)];
+            return [...this.resolvePending(), ...this.resolveBoss(), nod('DOUBLE_NOD', upTime)];
         }
         this.lastTapUpTime = upTime;
         return [];

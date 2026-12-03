@@ -33,6 +33,15 @@ export class Hud {
         this.drops.forEach((drop, i) => drop.setAlpha(i < lives ? 1 : LOST_DROP_ALPHA));
     }
 
+    /** No-death practice: the last drop dims as if lost, then comes back. */
+    flashKeptDrop(lives: number): void {
+        const drop = this.drops[lives - 1];
+        if (!drop) return;
+        this.scene.tweens.killTweensOf(drop);
+        drop.setAlpha(LOST_DROP_ALPHA);
+        this.scene.tweens.add({ targets: drop, alpha: 1, delay: 350, duration: 300 });
+    }
+
     /** Pulse the combo when it grows. */
     pulseCombo(): void {
         this.scene.tweens.killTweensOf(this.comboText);

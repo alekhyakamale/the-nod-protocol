@@ -11,12 +11,13 @@ export const INPUT_CONFIG: GestureConfig = {
     tapMaxMovement: 20,
     tapMaxDuration: 300,
     doubleTapMaxGap: 300,
-    bossTapWindow: 400,
+    bossTapWindow: 700,
 };
 
 const NOD_EVENT = 'nod';
 const NOD_START_EVENT = 'nodStart';
 const STRAY_BOSS_EVENT = 'strayBoss';
+const BOSS_HOLD_EVENT = 'bossHold';
 
 /** The final action, and when its nod started (performance.now() ms). */
 export type NodListener = (action: NodAction, startedAt: number) => void;
@@ -24,6 +25,8 @@ export type NodListener = (action: NodAction, startedAt: number) => void;
 export type NodStartListener = (direction: NodDirection, time: number) => void;
 /** BOSS was tapped (or B pressed) while boss input is off. Not a nod. */
 export type StrayBossListener = (time: number) => void;
+/** A BOSS tap started waiting for a swipe down (true), or has resolved (false). */
+export type BossHoldListener = (held: boolean) => void;
 /** Screen area whose touches nod input ignores. */
 export interface PointerArea {
     contains(x: number, y: number): boolean;
@@ -70,6 +73,10 @@ export class NodInput {
 
     offStrayBoss(listener: StrayBossListener): void {
         this.emitter.off(STRAY_BOSS_EVENT, listener);
+    }
+
+    onBossHold(listener: BossHoldListener): void {
+        this.emitter.on(BOSS_HOLD_EVENT, listener);
     }
 
     /** On only while the open decision window contains a boss-type guy; off when it closes. */
@@ -171,7 +178,8 @@ export class NodInput {
         for (const event of events) {
             if (event.kind === 'start') this.emitter.emit(NOD_START_EVENT, event.direction, event.time);
             else if (event.kind === 'nod') this.emitter.emit(NOD_EVENT, event.action, event.startedAt);
-            else this.emitter.emit(STRAY_BOSS_EVENT, event.time);
+            else if (event.kind === 'strayBoss') this.emitter.emit(STRAY_BOSS_EVENT, event.time);
+            else this.emitter.emit(BOSS_HOLD_EVENT, event.kind === 'bossHeld');
         }
     }
 }

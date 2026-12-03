@@ -70,4 +70,12 @@ describe('LivesSystem', () => {
         expect(lives.recordCorrect()).toBe(false);
         expect(lives.lives).toBe(1);
     });
+
+    it('with a floor of 1 (no-death practice) drops never go below 1 and he never dies', () => {
+        const lives = new LivesSystem();
+        lives.floor = 1;
+        for (let encounter = 1; encounter <= 10; encounter += 1) expect(lives.loseOne(encounter)).toBe(true);
+        expect(lives.lives).toBe(1);
+        expect(lives.isDead).toBe(false);
+    });
 });

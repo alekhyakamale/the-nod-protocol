@@ -37,8 +37,11 @@ export const GAME_CONFIG = {
     },
     window: {
         extraPerAction: 0.3,
-        /** Longest wait for a nod whose nodStart was inside the window to resolve (ms). */
-        settleMaxMs: 500,
+        /**
+         * Longest wait for a nod whose nodStart was inside the window to resolve (ms). Longer than
+         * the boss gesture's 700ms (INPUT_CONFIG.bossTapWindow), so a boss nod is never cut off.
+         */
+        settleMaxMs: 800,
         /** A window opens as late as possible, but never below this screen y (60% down)... */
         latestOpenY: 768,
         /** ...and never above this one (45% down), so cues stay readable. */
