@@ -5,7 +5,7 @@ import { PLAYER_DEPTH } from '../systems/passing';
 import type { NodDirection, Pace } from '../types';
 import { shirtColor, type ShirtName } from '../systems/outfits';
 import { TROUSERS } from './guyLooks';
-import { playHeadNod } from './headNod';
+import { playHeadNod, type PeakFrame } from './headNod';
 import { SpriteRig } from './spriteRig';
 
 const NODS = GAME_CONFIG.nods.player;
@@ -132,12 +132,15 @@ export class Player {
      * chin-up flick (head tips back and up), DOWN a slower, respectful dip. A boss nod is a dip too.
      */
     playNodStart(direction: NodDirection): void {
-        playHeadNod(this.scene, this.head, this.headRestY, direction === 'UP' ? NODS.up : NODS.down);
+        playHeadNod(this.scene, this.head, this.headRestY, direction === 'UP' ? NODS.up : NODS.down, this.swapHead);
     }
+
+    /** Nod-peak head art on the sprite (once it exists); placeholders just move. */
+    private readonly swapHead = (frame: PeakFrame | null): void => this.rig?.setHeadFrame(frame);
 
     /** Two quick dips. A double tap has no nodStart, so this plays when it resolves. */
     playDoubleNod(): void {
-        playHeadNod(this.scene, this.head, this.headRestY, NODS.double);
+        playHeadNod(this.scene, this.head, this.headRestY, NODS.double, this.swapHead);
     }
 
     /** BOSS_NOD resolved: a 'Boss.' speech bubble pops above his head. */

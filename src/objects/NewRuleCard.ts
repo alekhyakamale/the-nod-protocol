@@ -1,5 +1,4 @@
 import { Input, Scenes, type GameObjects, type Scene } from 'phaser';
-import { ruleById } from '../data/nodRules';
 import { GAME_HEIGHT, GAME_WIDTH } from '../scenes/sceneKeys';
 import type { ShirtName } from '../systems/outfits';
 import type { NodRule } from '../types';
@@ -62,10 +61,10 @@ export class NewRuleCard {
         this.sample = this.sampleGuy(rule, cx, top + 480);
     }
 
-    /** A still sample of the guy, standing on the card. */
+    /** A still sample of the guy, standing on the card, drawn the way he is in the game. */
     private sampleGuy(rule: NodRule, x: number, feetY: number): Guy {
         const lookRule = rule.id === 'second_pass' ? 'stranger' : rule.id;
-        const guy = new Guy(this.scene, { rule: ruleById(lookRule), laneX: 0, appearance: { lookRule, identity: randomIdentity(Math.random), onPhone: false } }, 1, this.playerShirt);
+        const guy = new Guy(this.scene, { rule, laneX: 0, appearance: { lookRule, identity: randomIdentity(Math.random), onPhone: false } }, 1, this.playerShirt);
         guy.place(x, feetY, 0.6, DEPTH + 1, 1, 'walk'); // small enough that his cue bubble clears the title
         guy.container.setDepth(DEPTH + 1);
         return guy;

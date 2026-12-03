@@ -4,7 +4,7 @@ import { GAME_CONFIG } from '../data/gameConfig';
 import type { Guy } from '../objects/Guy';
 import { GAME_HEIGHT, GAME_WIDTH } from '../scenes/sceneKeys';
 import type { Pace } from '../types';
-import { depthForZ } from './passing';
+import { depthForZ, exitSpeedAt } from './passing';
 import { project } from './projection';
 
 const VIEW = GAME_CONFIG.view;
@@ -72,7 +72,7 @@ export class WorldScroller {
         const passed: Guy[] = [];
         for (const guy of this.guys) {
             const walk = guy.isWalking ? WORLD.guyWalkUnitsPerSecond : 0;
-            guy.z -= step * (WORLD.scrollUnitsPerSecond + walk);
+            guy.z -= step * (WORLD.scrollUnitsPerSecond + walk) * exitSpeedAt(guy.z);
             if (guy.z < VIEW.nearZ) {
                 this.guys.delete(guy);
                 passed.push(guy);

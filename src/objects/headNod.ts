@@ -14,7 +14,16 @@ export interface HeadMotion {
     holdMs: number;
     backMs: number;
     times: number;
+    /**
+     * Head art for the peak (a real head-down or chin-up drawing): swapped in at the peak and out
+     * on the way back, when that file exists. Without it the movement-only nod is the fallback.
+     */
+    peakFrame?: PeakFrame;
 }
+
+export type PeakFrame = 'head_down' | 'chin_up';
+/** Swaps the head art at a nod's peak (a frame) and back to the rest art (null). */
+export type HeadFrameSwap = (frame: PeakFrame | null) => void;
 
 const LIMITS = GAME_CONFIG.nods.limits;
 
@@ -41,15 +50,18 @@ export function peakLift(motion: HeadMotion, halfNeckPx: number): number {
  * Moves only the head: out to the peak, holds, comes back; repeated `times`. Any nod already
  * playing on this head is cut and the head reset to its rest position first.
  */
-export function playHeadNod(scene: Scene, head: GameObjects.Container, restY: number, motion: HeadMotion): void {
+export function playHeadNod(scene: Scene, head: GameObjects.Container, restY: number, motion: HeadMotion, swapFrame?: HeadFrameSwap): void {
     resetHead(scene, head, restY);
+    swapFrame?.(null);
     const m = clampMotion(motion);
+    const frame = m.peakFrame ?? null;
     const chain = scene.tweens.chain({
         targets: head,
         loop: m.times - 1,
         tweens: [
-            { y: restY + m.dy, angle: m.angle, duration: m.outMs, hold: m.holdMs, ease: 'Quad.easeOut' },
-            { y: restY, angle: 0, duration: m.backMs, ease: 'Quad.easeInOut' },
+            // The hold is a delay on the way back: a tween's own hold only applies with yoyo or repeat.
+            { y: restY + m.dy, angle: m.angle, duration: m.outMs, ease: 'Quad.easeOut', onComplete: () => swapFrame?.(frame) },
+            { y: restY, angle: 0, delay: m.holdMs, duration: m.backMs, ease: 'Quad.easeInOut', onStart: () => swapFrame?.(null) },
         ],
     });
     playing.set(head, chain);

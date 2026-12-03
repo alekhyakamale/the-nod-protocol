@@ -270,10 +270,24 @@ encounter of its pro-tip card and its caption.
   it resolves just after.
 - Passing: after a group's decision window closes, the group parts
   around the player. Outer guys drift outward; a guy in the centre lane
-  sidesteps left or right (random) with a shoulder-turn. Guys keep
-  scaling up as they pass beside the player and exit off the bottom
-  edges of the screen. Depth-sort by distance so guys closer than the
-  player draw in front of the player sprite.
+  sidesteps left or right (random). Guys keep scaling up as they pass
+  beside the player and exit off the bottom edges of the screen.
+  Depth-sort by distance so guys closer than the player draw in front of
+  the player sprite.
+- Passing has depth (all amounts in `GAME_CONFIG.passing`):
+  - Every guy has a soft ground shadow under his feet that scales with him.
+  - All motion goes through the same perspective projection as the walk-in,
+    so a guy crosses the screen faster the nearer he is.
+  - Once parted, he keeps curving outward and leans a few degrees toward
+    the side he's stepping to.
+  - While passing, his body (never his head) narrows to about 85%, as if
+    he's turning a shoulder to squeeze past. A three-quarter 'pass' pose
+    replaces this automatically once that art exists.
+  - Once level with the player he moves three times as fast, so he's off
+    the screen within about a quarter of a second.
+- Nod peaks: each nod names a peak head frame (`head_down` or `chin_up`).
+  When a pose lists that head art in the manifest, it's swapped in at the
+  peak and back on the way down. Until then the movement-only nod is used.
 - Wrong-nod bonus: if the centre guy was hit by a wrong nod, he doesn't
   sidestep; he shoulder-bumps the player on the way past (small screen
   shake). Pure feedback, no extra penalty.

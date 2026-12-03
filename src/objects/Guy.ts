@@ -2,7 +2,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { GAME_CONFIG } from '../data/gameConfig';
 import type { SpawnedGuy } from '../systems/encounterSpawner';
 import { lookShirtColor, type ShirtName } from '../systems/outfits';
-import { laneAt, type PassPlan } from '../systems/passing';
+import { laneAt, leanAt, type PassPlan } from '../systems/passing';
 import type { NodRule, Pace } from '../types';
 import { BUBBLE_HEIGHT, bubbleScaleFor, buildCueBubbles, cuesFor } from './cueBubbles';
 import { PlaceholderFigure, type GuyFigure } from './guyFigure';
@@ -12,6 +12,7 @@ import { nodDuration, playHeadNod, resetHead } from './headNod';
 import { salute } from './salute';
 
 const RING_COLOR = 0xffe08a;
+const PASSING = GAME_CONFIG.passing;
 /** The cue bubbles' tails end this far above the top of his head. */
 const BUBBLE_GAP = 22;
 /** Bob period (ms) and height per pace: guys walk, jog or run toward you, matching the phase. */
@@ -41,10 +42,15 @@ export class Guy {
     laneX: number;
     private readonly figure: GuyFigure;
     private readonly ring: GameObjects.Ellipse;
+    /** Soft shadow under his feet: pins him to the ground. */
+    private readonly shadow: GameObjects.Ellipse;
     /** His cues in bubbles above his head, kept readable when he is small. */
     private readonly bubbles: GameObjects.Container | null;
     private readonly bubblesY: number;
-    private readonly turn = { scaleX: 1 };
+    /** Lean while passing, degrees (positive leans right). */
+    private lean = 0;
+    /** His body's width share while he turns a shoulder to pass (tweened). */
+    private readonly bodyWidth = { share: 1 };
     private passing: Passing | null = null;
     private stopped = false;
     private gone = false;
@@ -68,10 +74,11 @@ export class Guy {
         this.figure =
             sprite ??
             new PlaceholderFigure(scene, look, spawned.appearance, lookShirtColor(look, playerShirt), Math.sign(-spawned.laneX));
+        this.shadow = scene.add.ellipse(0, 0, PASSING.shadow.width, PASSING.shadow.height, 0x000000, PASSING.shadow.alpha);
         this.ring = scene.add.ellipse(0, 0, 190, 54, RING_COLOR, 0.3).setStrokeStyle(5, RING_COLOR, 0.85).setVisible(false);
         this.bubblesY = this.figure.topY - BUBBLE_GAP;
         this.bubbles = buildCueBubbles(scene, cuesFor(look, spawned.appearance.onPhone), this.bubblesY);
-        this.container = scene.add.container(0, 0, [this.ring, ...this.figure.parts, ...(this.bubbles ? [this.bubbles] : [])]);
+        this.container = scene.add.container(0, 0, [this.shadow, this.ring, ...this.figure.parts, ...(this.bubbles ? [this.bubbles] : [])]);
     }
 
     /** False once he has stopped to stare: then only the sidewalk carries him. */
@@ -100,19 +107,27 @@ export class Guy {
         const now = this.scene.time.now;
         const lift = this.stopped ? 0 : Math.abs(Math.sin(now / bob.period)) * -bob.height * scale;
         if (!this.stopped) this.figure.step(now, Math.PI * bob.period);
-        this.container.setPosition(x, y + lift).setScale(scale * this.turn.scaleX, scale).setDepth(depth).setAlpha(alpha);
+        this.container.setPosition(x, y + lift).setScale(scale).setAngle(this.lean).setDepth(depth).setAlpha(alpha);
         this.bubbles?.setScale(bubbleScaleFor(scale));
     }
 
     /** Moves his lane while parting; called by the scroller before placing him. */
     updateLane(): void {
-        if (this.passing) this.laneX = laneAt(this.passing.startX, this.passing.targetX, this.passing.startZ, this.z);
+        if (!this.passing) return;
+        const { startX, targetX, startZ } = this.passing;
+        this.laneX = laneAt(startX, targetX, startZ, this.z);
+        this.lean = leanAt(startX, targetX, startZ, this.z);
     }
 
-    /** His window closed: part around the player as planned. */
+    /**
+     * His window closed: part around the player as planned, curving out with a lean and a shoulder
+     * turned to squeeze past (his body narrows, never his head; real passing art replaces it).
+     */
     startPassing(plan: PassPlan): void {
         this.passing = { ...plan, startX: this.laneX, startZ: this.z };
-        if (plan.sidestep) this.scene.tweens.add({ targets: this.turn, scaleX: 0.72, duration: 160, yoyo: true, hold: 260 });
+        if (this.figure.usePassPose()) return;
+        const onUpdate = (): void => this.figure.setBodyWidth(this.bodyWidth.share);
+        this.scene.tweens.add({ targets: this.bodyWidth, share: PASSING.shoulderTurn, duration: PASSING.shoulderTurnMs, ease: 'Sine.easeOut', onUpdate });
     }
 
     /** Top of his head (or of his cue bubbles) in screen space, for popups and the timer bar. */
@@ -148,7 +163,7 @@ export class Guy {
         if (!back) return;
         const motion = GAME_CONFIG.nods.guys[back.motion];
         this.figure.nodBack(back.face, nodDuration(motion));
-        playHeadNod(this.scene, this.figure.head, this.figure.headRestY, motion);
+        playHeadNod(this.scene, this.figure.head, this.figure.headRestY, motion, (frame) => this.figure.setHeadFrame(frame));
         if (back.salute) salute(this.scene, this.figure.head, this.appearance.identity.skin, nodDuration(motion));
     }
 
@@ -157,6 +172,7 @@ export class Guy {
         this.stopped = true;
         this.figure.stare(hitByWrongNod);
         resetHead(this.scene, this.figure.head, this.figure.headRestY);
+        this.figure.setHeadFrame(null);
         if (hitByWrongNod) this.eyesLocked = true;
     }
 
@@ -164,7 +180,7 @@ export class Guy {
         this.gone = true;
         const head = this.figure.head;
         resetHead(this.scene, head, this.figure.headRestY);
-        this.scene.tweens.killTweensOf([head, this.turn, ...this.container.list, ...head.list]);
+        this.scene.tweens.killTweensOf([head, this.bodyWidth, ...this.container.list, ...head.list]);
         this.container.destroy();
     }
 }

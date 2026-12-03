@@ -105,6 +105,20 @@ export const GAME_CONFIG = {
         doneByZ: 1.12,
         /** Depth at which a bumping guy hits the player's shoulder. */
         bumpAtZ: 1.08,
+        /** Past doneByZ he keeps curving outward this many lane units per unit of depth. */
+        exitDrift: 1.4,
+        /** Lean toward the side he steps to (degrees, at its strongest mid-step)... */
+        leanDeg: 6,
+        /** ...and the share of it he keeps as he curves out of the frame. */
+        exitLean: 0.6,
+        /** While passing his body (never his head) narrows to this width, as if turning a shoulder. */
+        shoulderTurn: 0.85,
+        shoulderTurnMs: 180,
+        /** Once nearer than this depth (level with the player) he moves this many times as fast. */
+        exitFromZ: 1,
+        exitSpeedMultiplier: 3,
+        /** Soft ground shadow under every guy's feet (px at scale 1). */
+        shadow: { width: 150, height: 34, alpha: 0.35 },
     },
     /** Shirt colours. Guys' rule shirts are named in guyLooks.ts; same_fit guys wear the player's. */
     outfits: {
@@ -133,24 +147,24 @@ export const GAME_CONFIG = {
     /**
      * Head-only nod animations; heads never scale. dy: head offset (px at scale 1; negative is up).
      * angle: degrees around the head's pivot (positive tips forward, negative back). out / hold /
-     * back in ms; times: repeats.
+     * back in ms; times: repeats. peakFrame: head art swapped in at the peak, once that art exists.
      */
     nods: {
         player: {
             /** Chin-up flick: quick, tips back and up. */
-            up: { dy: -6, angle: -4, outMs: 70, holdMs: 120, backMs: 130, times: 1 },
+            up: { dy: -6, angle: -4, outMs: 70, holdMs: 120, backMs: 130, times: 1, peakFrame: 'chin_up' },
             /** Respectful dip: slower, tips forward and down. */
-            down: { dy: 14, angle: 4, outMs: 170, holdMs: 170, backMs: 220, times: 1 },
+            down: { dy: 14, angle: 4, outMs: 170, holdMs: 170, backMs: 220, times: 1, peakFrame: 'head_down' },
             /** Two quick dips. */
-            double: { dy: 10, angle: 3, outMs: 70, holdMs: 30, backMs: 70, times: 2 },
+            double: { dy: 10, angle: 3, outMs: 70, holdMs: 30, backMs: 70, times: 2, peakFrame: 'head_down' },
             /** How long the 'Boss.' bubble stays up after a BOSS_NOD. */
             bossBubbleMs: 900,
         },
         guys: {
-            up: { dy: -5, angle: -3, outMs: 80, holdMs: 140, backMs: 140, times: 1 },
-            politeDown: { dy: 6, angle: 2, outMs: 140, holdMs: 100, backMs: 160, times: 1 },
-            double: { dy: 9, angle: 3, outMs: 80, holdMs: 30, backMs: 80, times: 2 },
-            bossDown: { dy: 12, angle: 4, outMs: 160, holdMs: 220, backMs: 200, times: 1 },
+            up: { dy: -5, angle: -3, outMs: 80, holdMs: 140, backMs: 140, times: 1, peakFrame: 'chin_up' },
+            politeDown: { dy: 6, angle: 2, outMs: 140, holdMs: 100, backMs: 160, times: 1, peakFrame: 'head_down' },
+            double: { dy: 9, angle: 3, outMs: 80, holdMs: 30, backMs: 80, times: 2, peakFrame: 'head_down' },
+            bossDown: { dy: 12, angle: 4, outMs: 160, holdMs: 220, backMs: 200, times: 1, peakFrame: 'head_down' },
         },
         /**
          * Every nod is clamped to these, so a sprite head (pivoting where its chin meets the neck)

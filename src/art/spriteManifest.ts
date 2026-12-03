@@ -12,6 +12,8 @@ export interface PoseInfo {
     /** Rows of real neck the head covers below the neck point (how far it may lift), and the neck's width (px in the files). */
     overlap?: number;
     neckWidth?: number;
+    /** Extra head art for nod peaks (e.g. 'head_down', 'chin_up'), drawn to the same neck point. */
+    headFrames?: readonly string[];
     /** The head piece has shirt pixels (a collar), so it has one file per colour too. */
     headColored: boolean;
 }
@@ -37,7 +39,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isPoint = (v: unknown): boolean => isRecord(v) && typeof v.x === 'number' && typeof v.y === 'number';
 
 function isPose(v: unknown): v is PoseInfo {
-    return isRecord(v) && typeof v.width === 'number' && typeof v.height === 'number' && isPoint(v.feet) && isPoint(v.neck) && typeof v.headColored === 'boolean';
+    return isRecord(v) && typeof v.width === 'number' && typeof v.height === 'number' && isPoint(v.feet) && isPoint(v.neck) && typeof v.headColored === 'boolean' && (v.headFrames === undefined || (Array.isArray(v.headFrames) && v.headFrames.every((f) => typeof f === 'string')));
 }
 
 function isCharacter(v: unknown): v is CharacterArt {
@@ -61,6 +63,11 @@ export function headKey(character: string, pose: string, color: string, info: Po
     return info.headColored ? `${character}_${pose}_head_${color}` : `${character}_${pose}_head`;
 }
 
+/** A nod-peak head (e.g. guy1_nod_head_head_down), coloured like the pose's own head. */
+export function headFrameKey(character: string, pose: string, color: string, info: PoseInfo, frame: string): string {
+    return `${headKey(character, pose, color, info)}_${frame}`;
+}
+
 /** Every texture key the manifest lists, for the loader. */
 export function textureKeys(manifest: SpriteManifest): string[] {
     const keys = new Set<string>();
@@ -69,6 +76,7 @@ export function textureKeys(manifest: SpriteManifest): string[] {
             for (const color of c.colors) {
                 keys.add(bodyKey(id, pose, color));
                 keys.add(headKey(id, pose, color, info));
+                info.headFrames?.forEach((frame) => keys.add(headFrameKey(id, pose, color, info, frame)));
             }
         }
     }

@@ -40,13 +40,37 @@ export function planPassing(
     });
 }
 
+/** How far through parting he is at depth z: 0 when his window closed (startZ), 1 at doneByZ. */
+function partProgress(startZ: number, z: number, doneByZ: number): number {
+    const span = Math.max(0.15, startZ - doneByZ);
+    return Math.min(1, Math.max(0, (startZ - z) / span));
+}
+
 /**
  * Lane at depth z while parting: eases from startX (at startZ, when the window closed) to
- * targetX, finishing by doneByZ whatever the speed.
+ * targetX, finishing by doneByZ whatever the speed. Past doneByZ he keeps curving outward
+ * (exitDrift units per unit of depth), so he steps aside and out of the frame rather than
+ * sliding straight past. Screen motion comes from project(), so it speeds up as he nears.
  */
-export function laneAt(startX: number, targetX: number, startZ: number, z: number, doneByZ: number = GAME_CONFIG.passing.doneByZ): number {
-    const span = Math.max(0.15, startZ - doneByZ);
-    const t = Math.min(1, Math.max(0, (startZ - z) / span));
+export function laneAt(startX: number, targetX: number, startZ: number, z: number, config: PassingConfig = GAME_CONFIG.passing): number {
+    const t = partProgress(startZ, z, config.doneByZ);
     const eased = t * t * (3 - 2 * t);
-    return startX + (targetX - startX) * eased;
+    const outward = Math.sign(targetX) * config.exitDrift * Math.max(0, config.doneByZ - z);
+    return startX + (targetX - startX) * eased + outward;
+}
+
+/**
+ * His lean while passing, in degrees (positive leans right): toward the side he is moving to,
+ * strongest mid-step, and held a little as he curves out of the frame.
+ */
+export function leanAt(startX: number, targetX: number, startZ: number, z: number, config: PassingConfig = GAME_CONFIG.passing): number {
+    const side = Math.sign(targetX - startX) || Math.sign(targetX);
+    const t = partProgress(startZ, z, config.doneByZ);
+    const strength = z <= config.doneByZ ? config.exitLean : Math.max(4 * t * (1 - t), t * config.exitLean);
+    return side * config.leanDeg * strength;
+}
+
+/** World speed multiplier at depth z: once level with the player he leaves the screen quickly. */
+export function exitSpeedAt(z: number, config: PassingConfig = GAME_CONFIG.passing): number {
+    return z < config.exitFromZ ? config.exitSpeedMultiplier : 1;
 }

@@ -3,7 +3,8 @@ import { GAME_CONFIG } from '../data/gameConfig';
 import { difficultyAt } from './difficulty';
 import { EncounterSpawner, type EncounterGroup } from './encounterSpawner';
 import { EncounterTimeline } from './encounterTimeline';
-import { depthForZ, laneAt, planPassing, PLAYER_DEPTH } from './passing';
+import { depthForZ, exitSpeedAt, laneAt, leanAt, planPassing, PLAYER_DEPTH } from './passing';
+import { project } from './projection';
 import { approachSpeed, fitWindow, openDepth } from './windowDepth';
 
 function seeded(seed: number): () => number {
@@ -134,10 +135,37 @@ describe('passing', () => {
         expect(planPassing([0], [true], () => 0.9)).toEqual([{ targetX: 0.2, sidestep: false, bump: true }]);
     });
 
-    it('parting eases from the start lane to the target by doneByZ', () => {
+    it('parting eases from the start lane to the target by doneByZ, then curves on outward', () => {
+        const P = GAME_CONFIG.passing;
         expect(laneAt(0, 0.36, 1.5, 1.5)).toBe(0);
-        expect(laneAt(0, 0.36, 1.5, GAME_CONFIG.passing.doneByZ)).toBeCloseTo(0.36);
-        expect(laneAt(0, 0.36, 1.5, 0.8)).toBeCloseTo(0.36);
+        expect(laneAt(0, 0.36, 1.5, P.doneByZ)).toBeCloseTo(0.36);
+        expect(laneAt(0, 0.36, 1.5, 0.8)).toBeCloseTo(0.36 + P.exitDrift * (P.doneByZ - 0.8));
+        expect(laneAt(0, -0.36, 1.5, 0.8)).toBeLessThan(-0.36); // left-hand passers curve out to the left
+    });
+
+    it('follows the walk-in perspective: the same lane step covers more screen the nearer he is', () => {
+        const step = (z: number): number => project(laneAt(0, 0.36, 1.5, z - 0.05), z - 0.05).x - project(laneAt(0, 0.36, 1.5, z), z).x;
+        expect(step(1.2)).toBeGreaterThan(0);
+        expect(step(0.9)).toBeGreaterThan(step(1.2));
+        expect(project(0, 0.9).y - project(0, 0.95).y).toBeGreaterThan(project(0, 1.4).y - project(0, 1.45).y);
+    });
+
+    it('leans toward the side he steps to, hardest mid-step, and keeps some lean on the way out', () => {
+        const P = GAME_CONFIG.passing;
+        const mid = 1.5 - (1.5 - P.doneByZ) / 2;
+        expect(leanAt(0, 0.36, 1.5, mid)).toBeCloseTo(P.leanDeg);
+        expect(leanAt(0, -0.36, 1.5, mid)).toBeCloseTo(-P.leanDeg);
+        expect(leanAt(0, 0.36, 1.5, 1.5)).toBe(0);
+        expect(leanAt(0, 0.36, 1.5, 0.8)).toBeCloseTo(P.leanDeg * P.exitLean);
+        expect(Math.abs(leanAt(0.32, 0.66, 1.5, mid))).toBeLessThanOrEqual(P.leanDeg);
+    });
+
+    it('once level with the player he leaves the screen within a fraction of a second', () => {
+        const P = GAME_CONFIG.passing;
+        expect(exitSpeedAt(1.2)).toBe(1);
+        expect(exitSpeedAt(0.95)).toBe(P.exitSpeedMultiplier);
+        const unitsPerSecond = (GAME_CONFIG.world.scrollUnitsPerSecond + GAME_CONFIG.world.guyWalkUnitsPerSecond) * P.exitSpeedMultiplier;
+        expect((P.exitFromZ - GAME_CONFIG.view.nearZ) / unitsPerSecond).toBeLessThan(0.35);
     });
 
     it('depth-sorts by distance: nearer than the player draws in front of him', () => {

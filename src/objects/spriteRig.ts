@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
-import { bodyKey, headKey, poseArt, type PoseInfo } from '../art/spriteManifest';
+import { bodyKey, headFrameKey, headKey, poseArt, type PoseInfo } from '../art/spriteManifest';
 
 /**
  * A sprite character split at the neck: a body image (feet at 0,0) and a head container holding
@@ -12,6 +12,8 @@ export class SpriteRig {
     private readonly headImage: GameObjects.Image;
     private readonly scale: number;
     private poseName = '';
+    /** Nod-peak head art in use (kept across pose swaps), or null. */
+    private headFrame: string | null = null;
     headRestY = 0;
     topY = 0;
 
@@ -49,7 +51,27 @@ export class SpriteRig {
         this.body.setTexture(bodyKey(this.character, name, this.color)).setOrigin(info.feet.x / info.width, info.feet.y / info.height);
         this.headImage.setTexture(headKey(this.character, name, this.color, info)).setOrigin(info.neck.x / info.width, info.neck.y / info.height);
         this.place(info);
+        if (this.headFrame) this.setHeadFrame(this.headFrame);
         return true;
+    }
+
+    /** True if this pose has textures in this colour (e.g. a later 'pass' pose). */
+    hasPose(name: string): boolean {
+        return hasPose(this.body.scene, this.character, name, this.color);
+    }
+
+    /** Swap the head art for a nod peak (null: the pose's own head). Missing art keeps the current head. */
+    setHeadFrame(frame: string | null): void {
+        this.headFrame = frame;
+        const info = poseArt(this.character, this.poseName, this.color);
+        if (!info) return;
+        const key = frame ? headFrameKey(this.character, this.poseName, this.color, info, frame) : headKey(this.character, this.poseName, this.color, info);
+        if (this.headImage.scene.textures.exists(key)) this.headImage.setTexture(key);
+    }
+
+    /** Narrow the body (never the head) to this share of its width: a shoulder turned to squeeze past. */
+    setBodyWidth(share: number): void {
+        this.body.setScale(this.scale * share, this.scale);
     }
 
     private place(info: PoseInfo): void {

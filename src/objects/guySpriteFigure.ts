@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser';
 import { GAME_CONFIG } from '../data/gameConfig';
 import type { NodBack } from '../types';
+import type { PeakFrame } from './headNod';
 import type { GuyFigure } from './guyFigure';
 import type { GuyLook } from './guyLooks';
 import { SpriteRig } from './spriteRig';
@@ -18,6 +19,8 @@ export class GuySpriteFigure implements GuyFigure {
     readonly chestY: number;
     private readonly base: 'walk' | 'wave' | 'phone_a';
     private held = false;
+    /** In his 'pass' pose (only once that art exists). */
+    private passing = false;
     private releaseAt = 0;
 
     /** Null when his art is missing in this shirt colour: he stays a placeholder. */
@@ -53,7 +56,7 @@ export class GuySpriteFigure implements GuyFigure {
             this.held = false;
             this.rig.setPose(this.basePose(now, halfStepMs));
         }
-        if (!this.held && this.base === 'walk') this.rig.setPose(this.basePose(now, halfStepMs));
+        if (!this.held && this.base === 'walk' && !this.passing) this.rig.setPose(this.basePose(now, halfStepMs));
     }
 
     lookAtPlayer(): void {}
@@ -69,6 +72,22 @@ export class GuySpriteFigure implements GuyFigure {
         this.hold('stare', Infinity);
     }
 
+    setHeadFrame(frame: PeakFrame | null): void {
+        this.rig.setHeadFrame(frame);
+    }
+
+    /** A three-quarter 'pass' pose, once its art exists, replaces his walk frames while he passes. */
+    usePassPose(): boolean {
+        if (!this.rig.hasPose('pass')) return false;
+        this.passing = true;
+        if (!this.held) this.rig.setPose('pass');
+        return true;
+    }
+
+    setBodyWidth(share: number): void {
+        this.rig.setBodyWidth(share);
+    }
+
     private hold(pose: string, until: number): void {
         if (this.rig.setPose(pose)) {
             this.held = true;
@@ -77,6 +96,7 @@ export class GuySpriteFigure implements GuyFigure {
     }
 
     private basePose(now: number, halfStepMs: number): string {
+        if (this.passing) return 'pass';
         if (this.base !== 'walk') return this.base;
         return Math.floor(now / halfStepMs) % 2 === 0 ? 'walk_a' : 'walk_b';
     }

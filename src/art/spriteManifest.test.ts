@@ -40,6 +40,13 @@ describe('spriteManifest', () => {
         );
     });
 
+    it('loads nod-peak head art listed for a pose, coloured like its head', () => {
+        const withFrames = { ...sample, characters: { guy1: { colors: ['teal'], poses: { nod: { ...pose(false), headFrames: ['head_down'] } } } } };
+        const parsed = parseManifest(withFrames);
+        expect(parsed && textureKeys(parsed)).toContain('guy1_nod_head_head_down');
+        expect(Object.keys(parseManifest({ ...withFrames, characters: { guy1: { colors: ['teal'], poses: { nod: { ...pose(false), headFrames: [3] } } } } })?.characters ?? {})).toEqual([]);
+    });
+
     it('finds a pose only in a listed colour', () => {
         setSpriteManifest(parseManifest(sample));
         expect(poseArt('guy1', 'nod', 'teal')).not.toBeNull();
