@@ -14,6 +14,40 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
+### 2026-12-03 · #10 · Nods without squashing, and passing with depth · status: DONE (2e95c96, pushed; part A landed with #9 in c5ad5af)
+
+More from Alekhya's phone play-test. Do this after #9 (it builds on the new neck pivot).
+
+**A. Nods must never squash the face.** The same_fit double nod squashes his head twice, so his face looks compressed. For every nod (player and guys):
+- No scaling of the head, ever: no scaleX or scaleY on heads during nods.
+- A down-nod is the head moving down a few pixels with a small forward rotation around the neck pivot from #9. An up-nod is the reverse. A double nod is that twice.
+- Keep the amplitudes in config, and test that head scale stays 1.0 through every nod.
+- Later the art will add real head-tilt frames (head down, chin up). Structure the nod so a pose frame can be swapped in at the peak when those files exist, with the movement-only nod as the fallback.
+
+**B. Passing guys look like paper sliding past.** Give them depth:
+1. **Ground shadows:** a soft dark ellipse under every guy's feet, scaling with him. This is the biggest single fix: it pins him to the ground.
+2. **Perspective speed:** a guy's screen movement must speed up as he gets closer (things near the camera cross the screen faster). Check the passing motion follows the same perspective maths as the walk-in, rather than a linear slide.
+3. **Curved exit with lean:** as he parts around the player, he follows a slight curve outward and leans a few degrees in the direction he's moving, like someone stepping aside.
+4. **Shoulder turn:** while passing, squash his body's width slightly (about 85%) as if he's turning a shoulder to squeeze past. This is the one place a squash is allowed, and only on the body, never the head. Later the art will add a real three-quarter passing pose; use it automatically when its file exists.
+5. **Exit quickly:** once he's level with the player, he should leave the screen within a fraction of a second, not linger at full size.
+6. All amounts in config.
+
+Check in Chrome at walk and run pace, run typecheck, tests and build, commit, push, mark this DONE with the hash, and report.
+
+### 2026-12-03 · #9 · Fix the neck, plus small art-slice polish · status: DONE (c5ad5af, pushed)
+
+From Alekhya's phone play-test of #8: **the neck looks weird.** The added skin-tone neck strip makes the head float on a stretched, thin neck, like a bobblehead on a stick (very visible on guy1 in the friend/wave pose). Fix the split instead of padding it:
+
+1. **Remove the added neck strip.** Don't invent pixels.
+2. **Cut lower, keep the real neck on the body.** Put the cut just under the jaw/chin line, so the whole visible neck stays in the body image as drawn.
+3. **Overlap, don't butt-join.** Let the head image extend a few pixels below the cut (chin and jaw outline over the top of the neck), and always draw the head above the body. At rest the figure must look exactly like the original pose, with no visible seam. Check by compositing head and body at rest and comparing them to the uncut pose; add a script check that flags any pose where they differ noticeably.
+4. **Pivot the nod at the base of the head** (where chin meets neck), not the head's centre. Keep nod rotation and offset small enough that no gap ever opens between head and neck. Clamp it in config, and test that the worst-case nod frame shows no gap.
+5. **The wave pose:** fix the shoulder notch, and use the wave pose's own neck line now that the cut is under the jaw rather than at the narrowest row.
+6. **Skyline:** fade its top edge into the sky colour so there's no hard line.
+7. **Debug overlay:** add a small collapse/expand button so the panel can shrink to one line (encounter and tally) while Alekhya plays. It currently covers a third of the screen.
+
+Rerun `npm run art`, check at 45% depth and full size in Chrome, run typecheck, tests and build, commit, push, mark this DONE with the hash, and report with before/after notes on the neck.
+
 ### 2026-12-03 · #8 · Art test slice: first real sprites · status: DONE (7a1ed9f, pushed)
 
 Answers to the #4 and #5 report: all 5 choices confirmed as you made them.
@@ -150,6 +184,67 @@ Skip anything already done. Check `git log` for a commit after the "wip: prompt 
 ## Reports from Claude Code
 
 _(Newest first. Date each entry.)_
+
+### 2026-12-03 · #9 and #10 built (c5ad5af, 2e95c96)
+
+**#9: the neck.**
+- **Before:** the cut sat at the narrowest row, and the body got an invented
+  skin strip, 8% of the figure's height, above it. Whenever the head
+  lifted (an up-nod, or the old 30px player flick) that strip showed: the
+  bobblehead-on-a-stick look.
+- **What changed in the art:**
+  - The strip is gone and no pixels are invented.
+  - The cut is just under the chin, past its dark outline. From behind, it
+    sits on the collar.
+  - The head also covers the top 3% of the real neck, which the body
+    keeps too, and is always drawn over the body.
+  - The script checks every pose: head over body equals the uncut pose
+    (all 13 pass) and the run fails if one doesn't.
+  - Each pose's real neck overlap goes into the manifest. The phone pose
+    only has 3 rows, but phone guys never nod.
+- **Nods:** they pivot where the chin meets the neck, never scale, and
+  are clamped by `nods.limits` (max lift 6px, turn 5°). A test checks
+  every nod against every pose it plays in: no gap.
+- **After:** at rest and at the peak of every nod, each pose shows its
+  normal drawn neck. Checked in Chrome:
+  - the player's up-nod
+  - a stranger's polite dip in the nod pose
+  - a friend's chin-up in the wave pose
+- **Wave pose:** it now finds its own neck line. The shoulder notch is
+  gone, and the raised arm stays on the body (the head can't reach
+  further past its centre than its other side).
+- **Skyline:** the top third fades into the sky colour, so there's no hard
+  line.
+- **Debug panel:** a −/+ button shrinks it to one line (encounter and
+  ✓ ✗ ∅ tally).
+
+**#10:**
+- **A (nods):** no head scaling anywhere. A test checks that no nod tweens
+  a scale and the head resets to 1. Amplitudes are in config.
+  - **Peak frames:** each nod names one (`head_down` / `chin_up`). When a
+    pose lists that head art in the manifest (`headFrames`), it's swapped
+    in at the peak. Until then the movement-only nod is used.
+  - **Bug found:** the nods' hold times never actually played (Phaser's
+    tween `hold` only works with yoyo or repeat). The hold is now a delay
+    on the way back.
+- **B (passing):**
+  1. **Shadows:** a soft ground shadow under every guy (the NEW RULE card
+     samples too).
+  2. **Perspective:** was already right, since everything goes through
+     `project()`. Now covered by a test: screen steps grow as he nears.
+  3. **Exit curve:** after parting he keeps curving outward, leaning up
+     to 6° toward his side.
+  4. **Shoulder turn:** the body narrows to 85%, the head never does. A
+     'pass' pose replaces it once that art exists. The old sidestep
+     squashed the whole guy, head included; that's removed.
+  5. **Exit speed:** once level with the player he moves 3× as fast, and
+     leaves in about 0.1–0.25s.
+
+  Checked at walk and at run pace (encounter 41).
+- **Also fixed:** the second_pass NEW RULE card drew its sample as a
+  sprite, while in game second_pass is a placeholder. The card now
+  matches the game.
+- **Flag:** `DebugOverlay.ts` is 210 lines, just over the ~200 guideline.
 
 ### 2026-12-03 · #8 built (7a1ed9f)
 
