@@ -152,6 +152,15 @@ export const GAME_CONFIG = {
             bossDown: { dy: 22, squash: 0.86, outMs: 160, holdMs: 220, backMs: 200, times: 1 },
         },
     },
+    /** Sprite art (public/sprites, from scripts/processArt.ts). Anything missing stays a placeholder. */
+    art: {
+        /** On-screen height of the player sprite's walk pose (the placeholder is about 312px tall). */
+        playerHeightPx: 330,
+        /** A guy sprite's walk-pose height at scale 1 (the placeholder guy is about 302px tall). */
+        guyHeightPx: 310,
+        /** The sprite character every non-boss guy uses in this art test. */
+        guyCharacter: 'guy1',
+    },
     tutorial: {
         /** Hints show on each rule's first this-many appearances in a run. */
         hintedAppearances: 3,

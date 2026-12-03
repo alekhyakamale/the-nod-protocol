@@ -385,6 +385,28 @@ Rank titles:
   score or Respect (GameOverData.practice; saving arrives in Prompt 6),
   and its game over screen says "Practice run: not saved".
 
+## Art (sprites)
+- Raw sheets live in `art/raw/` (green screen). `npm run art`
+  (scripts/processArt.ts, using sharp) keys out the green, crops the
+  watermark, finds each pose, splits it into head and body at the neck,
+  and writes `public/sprites/` plus `manifest.json`. Only the head moves
+  for nods.
+- Shirt colour: magenta shirt pixels are recoloured in the script, one
+  PNG per shirt colour, keeping their lightness. The player comes in his
+  four palette colours; guy1 in every guy shirt colour except navy.
+- Player: two frames per pace (walk, jog, run), swapped every half step.
+  Jog B is jog A mirrored. The sweatband and arm swing are placeholder-only.
+- guy1 plays every guy role except the boss (navy, still a placeholder)
+  and second_pass (still a placeholder): walk A/B alternate; a friend
+  waves; a phone guy uses phone walk A plus the bob. He nods back in the
+  nod pose (a friend keeps waving) and stares in the stare pose.
+- Sprites can't snap their eyes, so for sprite guys eye contact is the
+  ring, timer bar and sound.
+- Anything missing (manifest, pose or colour) falls back to the
+  placeholder. Cue bubbles, BOSS button, hints and HUD stay code-drawn.
+- The skyline image stands on the horizon, screen-wide, behind the side
+  buildings.
+
 ## Not in v1
 - Cars / Highway mode (same-car flash and nod): later update. All
   car-themed content (car keys, your car icon) is reserved for it.
@@ -397,7 +419,7 @@ Deadpan and affectionate. The joke is that the rules are real.
 - Phaser 4 + TypeScript + Vite (official create-game template).
 - Portrait, base 720x1280, Scale.FIT, centred. Works on phones and desktop.
 - 2D pseudo-3D: sprites scale up along a vanishing-point sidewalk.
-- Placeholder art (shapes + text/emoji) until real sprites exist.
+- Sprite art where it exists (see Art), placeholder shapes elsewhere.
 - All rules are data in src/data/nodRules.ts. No rule logic in scenes.
 - Input lives in src/input/ and emits one NodAction type.
 - No backend, accounts or analytics. High score saved locally.

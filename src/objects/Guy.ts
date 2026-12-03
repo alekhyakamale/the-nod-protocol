@@ -1,19 +1,19 @@
 import type { GameObjects, Scene } from 'phaser';
 import { GAME_CONFIG } from '../data/gameConfig';
 import type { SpawnedGuy } from '../systems/encounterSpawner';
+import { lookShirtColor, type ShirtName } from '../systems/outfits';
 import { laneAt, type PassPlan } from '../systems/passing';
 import type { NodRule, Pace } from '../types';
 import { BUBBLE_HEIGHT, bubbleScaleFor, buildCueBubbles, cuesFor } from './cueBubbles';
-import { lookShirtColor, type ShirtName } from '../systems/outfits';
-import { buildBody, buildHead, CHEST_Y, HEAD_Y } from './guyBody';
-import { GuyFace } from './guyFace';
+import { PlaceholderFigure, type GuyFigure } from './guyFigure';
+import { GUY_LOOKS, type GuyAppearance } from './guyLooks';
+import { GuySpriteFigure } from './guySpriteFigure';
 import { nodDuration, playHeadNod, resetHead } from './headNod';
 import { salute } from './salute';
-import { GUY_LOOKS, type GuyAppearance } from './guyLooks';
 
 const RING_COLOR = 0xffe08a;
-/** Tip of the cue bubbles' tails: just above his hair or cap. */
-const BUBBLES_Y = HEAD_Y - 62;
+/** The cue bubbles' tails end this far above the top of his head. */
+const BUBBLE_GAP = 22;
 /** Bob period (ms) and height per pace: guys walk, jog or run toward you, matching the phase. */
 const BOB: Readonly<Record<Pace, { period: number; height: number }>> = {
     walk: { period: 160, height: 8 },
@@ -27,9 +27,10 @@ interface Passing extends PassPlan {
 }
 
 /**
- * Placeholder oncoming guy, facing the camera. Drawn at scale 1 with his feet at (0, 0);
- * the WorldScroller moves and scales him by depth.
- * Eye contact (eyes on the player + a ring under his feet) marks his open decision window.
+ * Oncoming guy, facing the camera: sprites if his art exists in his shirt colour (boss guys stay
+ * placeholders for now), else placeholder shapes. Drawn at scale 1 with his feet at (0, 0);
+ * the WorldScroller moves and scales him by depth. Eye contact (a ring under his feet, and on a
+ * placeholder his eyes on the player) marks his open decision window.
  */
 export class Guy {
     readonly container: GameObjects.Container;
@@ -38,11 +39,11 @@ export class Guy {
     readonly appearance: GuyAppearance;
     /** Current world x. Changes only while he parts around the player. */
     laneX: number;
-    private readonly head: GameObjects.Container;
-    private readonly face: GuyFace;
+    private readonly figure: GuyFigure;
     private readonly ring: GameObjects.Ellipse;
     /** His cues in bubbles above his head, kept readable when he is small. */
     private readonly bubbles: GameObjects.Container | null;
+    private readonly bubblesY: number;
     private readonly turn = { scaleX: 1 };
     private passing: Passing | null = null;
     private stopped = false;
@@ -62,13 +63,15 @@ export class Guy {
         this.appearance = spawned.appearance;
         this.laneX = spawned.laneX;
         const look = GUY_LOOKS[spawned.appearance.lookRule];
-        const { identity, onPhone } = spawned.appearance;
-        this.face = new GuyFace(scene, Math.sign(-spawned.laneX));
-        this.head = buildHead(scene, look, identity, onPhone, this.face.parts);
+        const colorName = look.shirt === 'yours' ? playerShirt : look.shirt;
+        const sprite = spawned.rule.id === 'second_pass' ? null : GuySpriteFigure.create(scene, look, spawned.appearance.onPhone, colorName);
+        this.figure =
+            sprite ??
+            new PlaceholderFigure(scene, look, spawned.appearance, lookShirtColor(look, playerShirt), Math.sign(-spawned.laneX));
         this.ring = scene.add.ellipse(0, 0, 190, 54, RING_COLOR, 0.3).setStrokeStyle(5, RING_COLOR, 0.85).setVisible(false);
-        this.bubbles = buildCueBubbles(scene, cuesFor(look, onPhone), BUBBLES_Y);
-        const body = buildBody(scene, look, identity, onPhone, lookShirtColor(look, playerShirt));
-        this.container = scene.add.container(0, 0, [this.ring, ...body, this.head, ...(this.bubbles ? [this.bubbles] : [])]);
+        this.bubblesY = this.figure.topY - BUBBLE_GAP;
+        this.bubbles = buildCueBubbles(scene, cuesFor(look, spawned.appearance.onPhone), this.bubblesY);
+        this.container = scene.add.container(0, 0, [this.ring, ...this.figure.parts, ...(this.bubbles ? [this.bubbles] : [])]);
     }
 
     /** False once he has stopped to stare: then only the sidewalk carries him. */
@@ -94,7 +97,9 @@ export class Guy {
 
     place(x: number, y: number, scale: number, depth: number, alpha: number, pace: Pace): void {
         const bob = BOB[pace];
-        const lift = this.stopped ? 0 : Math.abs(Math.sin(this.scene.time.now / bob.period)) * -bob.height * scale;
+        const now = this.scene.time.now;
+        const lift = this.stopped ? 0 : Math.abs(Math.sin(now / bob.period)) * -bob.height * scale;
+        if (!this.stopped) this.figure.step(now, Math.PI * bob.period);
         this.container.setPosition(x, y + lift).setScale(scale * this.turn.scaleX, scale).setDepth(depth).setAlpha(alpha);
         this.bubbles?.setScale(bubbleScaleFor(scale));
     }
@@ -113,19 +118,19 @@ export class Guy {
     /** Top of his head (or of his cue bubbles) in screen space, for popups and the timer bar. */
     headTop(): { x: number; y: number } {
         const c = this.container;
-        const top = this.bubbles ? BUBBLES_Y - BUBBLE_HEIGHT * this.bubbles.scaleY : HEAD_Y - 60;
+        const top = this.bubbles ? this.bubblesY - BUBBLE_HEIGHT * this.bubbles.scaleY : this.figure.topY - 20;
         return { x: c.x, y: c.y + top * c.scaleY };
     }
 
     /** Centre of his shirt in screen space, and his current scale (for the same_fit hint). */
     chest(): { x: number; y: number; scale: number } {
         const c = this.container;
-        return { x: c.x, y: c.y + CHEST_Y * c.scaleY, scale: c.scaleY };
+        return { x: c.x, y: c.y + this.figure.chestY * c.scaleY, scale: c.scaleY };
     }
 
-    /** His decision window opened: eyes snap to the player and the ring appears. */
+    /** His decision window opened: the ring appears (and a placeholder's eyes snap to the player). */
     startEyeContact(): void {
-        this.face.lookAtPlayer();
+        this.figure.lookAtPlayer();
         this.ring.setVisible(true).setAlpha(1);
         this.scene.tweens.add({ targets: this.ring, alpha: 0.55, duration: 380, yoyo: true, repeat: -1 });
     }
@@ -134,33 +139,32 @@ export class Guy {
     endEyeContact(): void {
         this.scene.tweens.killTweensOf(this.ring);
         this.ring.setVisible(false);
-        if (!this.eyesLocked) this.face.lookAway();
+        if (!this.eyesLocked) this.figure.lookAway();
     }
 
     /** Read correctly: he nods back the way his rule says (head only, with a face). IGNORE guys just walk on. */
     nodBack(): void {
         const back = this.rule.nodBack;
         if (!back) return;
-        this.face.react(back.face);
         const motion = GAME_CONFIG.nods.guys[back.motion];
-        playHeadNod(this.scene, this.head, HEAD_Y, motion);
-        if (back.salute) salute(this.scene, this.head, this.appearance.identity.skin, nodDuration(motion));
+        this.figure.nodBack(back.face, nodDuration(motion));
+        playHeadNod(this.scene, this.figure.head, this.figure.headRestY, motion);
+        if (back.salute) salute(this.scene, this.figure.head, this.appearance.identity.skin, nodDuration(motion));
     }
 
     /** Wrong or missed: he stops walking. Only a wrong nod locks his eyes on the player. */
     stare(hitByWrongNod: boolean): void {
         this.stopped = true;
-        this.face.setMouth('flat');
-        resetHead(this.scene, this.head, HEAD_Y);
-        if (!hitByWrongNod) return;
-        this.eyesLocked = true;
-        this.face.lookAtPlayer();
+        this.figure.stare(hitByWrongNod);
+        resetHead(this.scene, this.figure.head, this.figure.headRestY);
+        if (hitByWrongNod) this.eyesLocked = true;
     }
 
     destroy(): void {
         this.gone = true;
-        resetHead(this.scene, this.head, HEAD_Y);
-        this.scene.tweens.killTweensOf([this.head, this.turn, ...this.container.list, ...this.head.list]);
+        const head = this.figure.head;
+        resetHead(this.scene, head, this.figure.headRestY);
+        this.scene.tweens.killTweensOf([head, this.turn, ...this.container.list, ...head.list]);
         this.container.destroy();
     }
 }

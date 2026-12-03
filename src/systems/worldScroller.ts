@@ -1,4 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
+import { SKYLINE_KEY } from '../art/spriteManifest';
 import { GAME_CONFIG } from '../data/gameConfig';
 import type { Guy } from '../objects/Guy';
 import { GAME_HEIGHT, GAME_WIDTH } from '../scenes/sceneKeys';
@@ -37,6 +38,7 @@ export class WorldScroller {
 
     constructor(scene: Scene) {
         drawGround(scene.add.graphics().setDepth(0));
+        addSkyline(scene);
         this.scenery = scene.add.graphics().setDepth(1);
     }
 
@@ -152,6 +154,13 @@ function drawBlock(g: Graphics, side: number, z1: number, z2: number, height: nu
         const outer = side < 0 ? 0 : GAME_WIDTH;
         g.fillStyle(color - 0x0a0a0a, 1).fillRect(Math.min(near.x, outer), nearTop, Math.abs(outer - near.x), near.y - nearTop);
     }
+}
+
+/** The skyline image, if it loaded: screen-wide, standing on the horizon, behind the side buildings. */
+function addSkyline(scene: Scene): void {
+    if (!scene.textures.exists(SKYLINE_KEY)) return;
+    const sky = scene.add.image(GAME_WIDTH / 2, VIEW.horizonY, SKYLINE_KEY).setOrigin(0.5, 1).setDepth(0.5);
+    sky.setScale(GAME_WIDTH / sky.width);
 }
 
 /** Static ground: sky, asphalt and the sidewalk trapezoid. (The eye-contact zone shows only in the debug overlay.) */
