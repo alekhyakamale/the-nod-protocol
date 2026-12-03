@@ -130,6 +130,28 @@ export const GAME_CONFIG = {
             ['teal', 'navy'],
         ],
     },
+    /**
+     * Head-only nod animations. dy: head offset (px at scale 1; negative is up). squash: head
+     * scaleY at the peak (a tipped head looks shorter). out / hold / back in ms; times: repeats.
+     */
+    nods: {
+        player: {
+            /** Chin-up flick: quick, tips back and up. */
+            up: { dy: -30, squash: 0.88, outMs: 70, holdMs: 120, backMs: 130, times: 1 },
+            /** Respectful dip: slower, tips forward and down. */
+            down: { dy: 30, squash: 0.8, outMs: 170, holdMs: 170, backMs: 220, times: 1 },
+            /** Two quick dips. */
+            double: { dy: 22, squash: 0.85, outMs: 70, holdMs: 30, backMs: 70, times: 2 },
+            /** How long the 'Boss.' bubble stays up after a BOSS_NOD. */
+            bossBubbleMs: 900,
+        },
+        guys: {
+            up: { dy: -22, squash: 0.9, outMs: 80, holdMs: 140, backMs: 140, times: 1 },
+            politeDown: { dy: 10, squash: 0.94, outMs: 140, holdMs: 100, backMs: 160, times: 1 },
+            double: { dy: 16, squash: 0.9, outMs: 80, holdMs: 30, backMs: 80, times: 2 },
+            bossDown: { dy: 22, squash: 0.86, outMs: 160, holdMs: 220, backMs: 200, times: 1 },
+        },
+    },
     tutorial: {
         /** Hints show on each rule's first this-many appearances in a run. */
         hintedAppearances: 3,

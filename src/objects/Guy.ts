@@ -7,6 +7,8 @@ import { BUBBLE_HEIGHT, bubbleScaleFor, buildCueBubbles, cuesFor } from './cueBu
 import { lookShirtColor, type ShirtName } from '../systems/outfits';
 import { buildBody, buildHead, CHEST_Y, HEAD_Y } from './guyBody';
 import { GuyFace } from './guyFace';
+import { nodDuration, playHeadNod, resetHead } from './headNod';
+import { salute } from './salute';
 import { GUY_LOOKS, type GuyAppearance } from './guyLooks';
 
 const RING_COLOR = 0xffe08a;
@@ -135,17 +137,21 @@ export class Guy {
         if (!this.eyesLocked) this.face.lookAway();
     }
 
+    /** Read correctly: he nods back the way his rule says (head only, with a face). IGNORE guys just walk on. */
     nodBack(): void {
-        this.face.setMouth('smile');
-        this.scene.tweens.add({ targets: this.head, y: HEAD_Y + 14, duration: 110, yoyo: true, repeat: 1 });
+        const back = this.rule.nodBack;
+        if (!back) return;
+        this.face.react(back.face);
+        const motion = GAME_CONFIG.nods.guys[back.motion];
+        playHeadNod(this.scene, this.head, HEAD_Y, motion);
+        if (back.salute) salute(this.scene, this.head, this.appearance.identity.skin, nodDuration(motion));
     }
 
     /** Wrong or missed: he stops walking. Only a wrong nod locks his eyes on the player. */
     stare(hitByWrongNod: boolean): void {
         this.stopped = true;
         this.face.setMouth('flat');
-        this.scene.tweens.killTweensOf(this.head);
-        this.head.setY(HEAD_Y);
+        resetHead(this.scene, this.head, HEAD_Y);
         if (!hitByWrongNod) return;
         this.eyesLocked = true;
         this.face.lookAtPlayer();
@@ -153,7 +159,8 @@ export class Guy {
 
     destroy(): void {
         this.gone = true;
-        this.scene.tweens.killTweensOf([this.head, this.turn, ...this.container.list]);
+        resetHead(this.scene, this.head, HEAD_Y);
+        this.scene.tweens.killTweensOf([this.head, this.turn, ...this.container.list, ...this.head.list]);
         this.container.destroy();
     }
 }

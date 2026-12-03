@@ -5,6 +5,16 @@ import { PLAYER_DEPTH } from '../systems/passing';
 import type { NodDirection, Pace } from '../types';
 import { shirtColor, type ShirtName } from '../systems/outfits';
 import { TROUSERS } from './guyLooks';
+import { playHeadNod } from './headNod';
+
+const NODS = GAME_CONFIG.nods.player;
+const BUBBLE_STYLE = {
+    fontFamily: 'Arial Black, Arial',
+    fontSize: '40px',
+    color: '#0f0f1a',
+    backgroundColor: '#ffffff',
+    padding: { x: 18, y: 10 },
+};
 
 const CHEST_Y = -170;
 const HAIR = 0x3d2b1f;
@@ -26,6 +36,7 @@ export class Player {
     private readonly sweatband: GameObjects.Rectangle;
     private walkTweens: Tweens.Tween[] = [];
     private sweatTimer: Time.TimerEvent | null = null;
+    private bossBubble: GameObjects.Text | null = null;
 
     /** shirt: picked at the start of each run; same_fit guys wear the same one. */
     constructor(
@@ -67,17 +78,30 @@ export class Player {
         return { x: this.body.x, y: GROUND_Y + CHEST_Y };
     }
 
-    /** Plays at once on nodStart, before the action resolves. Seen from behind the head tips back or dips. */
+    /**
+     * Plays at once on nodStart, before the action resolves. Seen from behind: UP is a quick
+     * chin-up flick (head tips back and up), DOWN a slower, respectful dip. A boss nod is a dip too.
+     */
     playNodStart(direction: NodDirection): void {
-        this.resetHead();
-        const offset = direction === 'UP' ? -16 : 18;
-        this.scene.tweens.add({ targets: this.head, y: HEAD_Y + offset, duration: 90, yoyo: true, hold: 60 });
+        playHeadNod(this.scene, this.head, HEAD_Y, direction === 'UP' ? NODS.up : NODS.down);
     }
 
     /** Two quick dips. A double tap has no nodStart, so this plays when it resolves. */
     playDoubleNod(): void {
-        this.resetHead();
-        this.scene.tweens.add({ targets: this.head, y: HEAD_Y + 16, duration: 70, yoyo: true, repeat: 1 });
+        playHeadNod(this.scene, this.head, HEAD_Y, NODS.double);
+    }
+
+    /** BOSS_NOD resolved: a 'Boss.' speech bubble pops above his head. */
+    sayBoss(): void {
+        this.bossBubble?.destroy();
+        const bubble = this.scene.add
+            .text(this.body.x + 60, GROUND_Y + HEAD_Y - 110, 'Boss.', BUBBLE_STYLE)
+            .setOrigin(0.5)
+            .setDepth(PLAYER_DEPTH + 2)
+            .setScale(0.6);
+        this.bossBubble = bubble;
+        this.scene.tweens.add({ targets: bubble, scale: 1, duration: 140, ease: 'Back.easeOut' });
+        this.scene.tweens.add({ targets: bubble, alpha: 0, delay: NODS.bossBubbleMs, duration: 250, onComplete: () => bubble.destroy() });
     }
 
     /** Knocked sideways by a shoulder-bump (side: which way he is pushed). */
@@ -105,8 +129,4 @@ export class Player {
         this.scene.tweens.add({ targets: drop, x: x + side * 50, y: drop.y + 40, alpha: 0, duration: 450, onComplete: () => drop.destroy() });
     }
 
-    private resetHead(): void {
-        this.scene.tweens.killTweensOf(this.head);
-        this.head.setY(HEAD_Y);
-    }
 }

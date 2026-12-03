@@ -11,6 +11,7 @@ export const NOD_RULES: readonly NodRule[] = [
         wrongCaption: "Bro, you don't know him.",
         unlocksAt: 1,
         hint: 'swipe_down',
+        nodBack: { motion: 'politeDown', face: 'neutral' },
     },
     {
         id: 'friend',
@@ -21,6 +22,7 @@ export const NOD_RULES: readonly NodRule[] = [
         wrongCaption: "He's your boy. Why so formal?",
         unlocksAt: 1,
         hint: 'swipe_up',
+        nodBack: { motion: 'up', face: 'grin' },
     },
     {
         id: 'same_fit',
@@ -32,6 +34,7 @@ export const NOD_RULES: readonly NodRule[] = [
         unlocksAt: 10,
         hint: 'double_tap',
         hintsOutfit: true,
+        nodBack: { motion: 'double', face: 'knowing' },
     },
     {
         id: 'boss',
@@ -42,6 +45,7 @@ export const NOD_RULES: readonly NodRule[] = [
         wrongCaption: 'Respect the boss.',
         unlocksAt: 20,
         hint: 'boss',
+        nodBack: { motion: 'bossDown', face: 'neutral', salute: true },
     },
     {
         id: 'phone_call',
@@ -62,6 +66,7 @@ export const NOD_RULES: readonly NodRule[] = [
         wrongCaption: "They're together. One nod.",
         unlocksAt: 35,
         proTip: 'All friends? One nod covers the whole group.',
+        nodBack: { motion: 'up', face: 'grin' },
     },
     {
         id: 'second_pass',

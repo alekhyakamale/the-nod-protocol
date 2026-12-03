@@ -72,6 +72,20 @@ Tagline: Who leaked this to the ladies?
   at the player until he has walked past.
 - The player character performs the nod (visible from behind), and the
   guy reacts: nods back if correct, stops and stares if wrong.
+- Each nod looks like what it is. Only the head moves (it also squashes
+  a little, as a tipped head looks shorter); timings and amplitudes are
+  in GAME_CONFIG.nods:
+  - Player UP_NOD: a quick chin-up flick, the head tips back and up,
+    holds briefly, returns. DOWN_NOD: a slower, respectful dip forward
+    and down, holds, returns. DOUBLE_NOD: two quick dips. BOSS_NOD: the
+    dip, plus a 'Boss.' speech bubble above the player when it resolves.
+  - Guys' nods back (data in nodRules.ts, nodBack): friend (and a
+    'together' group) an up-nod with a grin; stranger a small, polite
+    down-nod with a neutral face; same_fit a double nod with a knowing
+    look (smirk, one brow up); boss a down-nod with a small two-finger
+    salute at his brow. IGNORE guys (phone call, second pass) don't nod;
+    they just walk past.
+  - Wrong answers are unchanged: he stops and stares.
 - Correct = respect points + combo. Wrong or missed = lose a sweat drop.
 
 ## Lives: 3 sweat drops

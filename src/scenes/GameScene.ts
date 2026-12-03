@@ -110,6 +110,7 @@ export class GameScene extends Scene {
     private handleNod(action: NodAction, startedAt: number): void {
         if (this.director.isPaused) return;
         if (action === 'DOUBLE_NOD') this.player.playDoubleNod();
+        if (action === 'BOSS_NOD') this.player.sayBoss();
         this.director.handleNod(action, startedAt);
     }
 

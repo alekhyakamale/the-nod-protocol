@@ -1,4 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
+import type { NodBack } from '../types';
 
 const EYE_X = 15;
 const EYE_Y = -6;
@@ -8,7 +9,7 @@ const PUPIL_RADIUS = 5.5;
 const LOOK = 4.5;
 const INK = 0x1a1a2a;
 
-export type Mouth = 'neutral' | 'smile' | 'flat';
+export type Mouth = 'neutral' | 'smile' | 'flat' | 'grin' | 'smirk';
 
 /**
  * Placeholder face drawn inside the guy's head container (scale 1, head centre at 0,0).
@@ -47,10 +48,23 @@ export class GuyFace {
         this.placeBrows(-14);
     }
 
+    /** His face as he nods back: a grin (friend), neutral (stranger, boss) or a knowing look (same fit). */
+    react(face: NodBack['face']): void {
+        if (face === 'grin') this.setMouth('grin');
+        else if (face === 'knowing') {
+            this.setMouth('smirk');
+            this.brows[1]?.setY(EYE_Y - 22); // one brow up
+        } else this.setMouth('neutral');
+    }
+
     setMouth(mouth: Mouth): void {
         const g = this.mouth.clear().lineStyle(4, INK, 1);
         if (mouth === 'smile') {
             g.beginPath().arc(0, 10, 12, 0.2 * Math.PI, 0.8 * Math.PI).strokePath();
+        } else if (mouth === 'grin') {
+            g.fillStyle(0xffffff).beginPath().arc(0, 12, 16, 0, Math.PI).closePath().fillPath().strokePath();
+        } else if (mouth === 'smirk') {
+            g.lineBetween(-10, 22, 4, 22).lineBetween(4, 22, 13, 16);
         } else {
             const width = mouth === 'flat' ? 22 : 14;
             g.lineBetween(-width / 2, 22, width / 2, 22);

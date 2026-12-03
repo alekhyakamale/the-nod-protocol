@@ -19,6 +19,14 @@ export type NodRuleId =
 /** Tutorial gesture hint shown at the eye-contact moment. */
 export type HintKind = 'swipe_up' | 'swipe_down' | 'double_tap' | 'boss' | 'let_pass';
 
+/** How a guy nods back when read correctly (motions are in GAME_CONFIG.nods.guys). */
+export interface NodBack {
+    motion: 'up' | 'politeDown' | 'double' | 'bossDown';
+    face: 'grin' | 'neutral' | 'knowing';
+    /** A small two-finger salute with the nod (boss). */
+    salute?: boolean;
+}
+
 /** Pace phase: walk (1-19), jog (20-39), run (40+). */
 export type Pace = 'walk' | 'jog' | 'run';
 
@@ -38,6 +46,8 @@ export interface NodRule {
     hint?: HintKind;
     /** His cue is his outfit: his hint also links his shirt to the player's (same_fit). */
     hintsOutfit?: boolean;
+    /** His nod back when read correctly. None for IGNORE rules: they just walk past. */
+    nodBack?: NodBack;
     /** A pro tip rather than a new rule: its card shows this text (the 'together' rule). */
     proTip?: string;
 }
