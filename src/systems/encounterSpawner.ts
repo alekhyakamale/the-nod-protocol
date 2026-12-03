@@ -37,12 +37,16 @@ export function windowSecondsFor(rules: readonly NodRule[], config: WindowConfig
  * so decision windows never overlap.
  */
 export class EncounterSpawner {
-    private count = 0;
+    private count: number;
 
+    /** firstEncounter > 1 skips ahead (the debug overlay's 'start at encounter N'). */
     constructor(
         private readonly random: () => number = Math.random,
         private readonly config: SpawnConfig = GAME_CONFIG.spawn,
-    ) {}
+        firstEncounter = 1,
+    ) {
+        this.count = Math.max(1, Math.floor(firstEncounter)) - 1;
+    }
 
     get encounterCount(): number {
         return this.count;

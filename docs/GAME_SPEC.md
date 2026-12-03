@@ -18,8 +18,19 @@ Tagline: Who leaked this to the ladies?
 ## Core loop
 - Each oncoming guy shows a visual cue (outfit, prop, icon) that tells
   you which rule applies to him.
-- When he reaches the EYE-CONTACT ZONE (a band ~60% down the screen),
-  the DECISION WINDOW opens. Act before it closes.
+- When he reaches the EYE-CONTACT ZONE (~60% down the screen), the
+  DECISION WINDOW opens. Act before it closes.
+- The zone itself is invisible in normal play (shown only in the debug
+  overlay). The window is signalled by EYE CONTACT, on the guy himself:
+  - his eyes snap to look at the player,
+  - a soft highlight ring appears under his feet,
+  - the timer bar appears above him,
+  - the 'eye_contact' sound plays (short and soft).
+  In a group, every guy in the shared window makes eye contact; the
+  timer bar sits above the front guy.
+- When the window closes, the ring and timer bar disappear and his eyes
+  go back to neutral. Exception: a guy hit by a wrong nod keeps staring
+  at the player until he has walked past.
 - The player character performs the nod (visible from behind), and the
   guy reacts: nods back if correct, stops and stares if wrong.
 - Correct = respect points + combo. Wrong or missed = lose a sweat drop.
@@ -89,6 +100,8 @@ Boss input (setBossEnabled), separate from visibility:
   stalls, the window pauses with the world instead of expiring unseen.
 
 ## Tutorial hints
+- Hints appear at the eye-contact moment, when that guy's decision
+  window opens (not when he spawns).
 - The first 3 times each rule appears in a run, show a gesture hint: a
   big translucent arrow animating up or down, a double-tap pulse, or
   arrow-down then a pulse on the BOSS button.
@@ -227,6 +240,14 @@ Rank titles:
 - 3000-5999: Brotherhood Member
 - 6000-9999: Nod Sensei
 - 10000+: Who leaked this?!
+
+## Debug overlay
+- On with ?debug in the URL, in production builds too (for testing on
+  a phone). The backtick key ( ` ) toggles it on desktop.
+- Shows the eye-contact zone band, the encounter number, and a 'start
+  at encounter N' control with touch buttons (- / + in steps of 5, and
+  RESTART RUN). Runs start at N while the overlay is on.
+- Touches on its panel never count as nods.
 
 ## Not in v1
 - Cars / Highway mode (same-car flash and nod): later update.

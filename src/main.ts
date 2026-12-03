@@ -1,4 +1,6 @@
 import { AUTO, Game, Scale } from 'phaser';
+import { installAudioUnlock } from './audio/sounds';
+import { initDebugFromUrl } from './debug/debugSettings';
 import { blockBrowserGestures } from './input/blockBrowserGestures';
 import { BootScene } from './scenes/BootScene';
 import { GameOverScene } from './scenes/GameOverScene';
@@ -21,4 +23,6 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 blockBrowserGestures();
+installAudioUnlock();
+initDebugFromUrl(window.location.search);
 new Game(config);

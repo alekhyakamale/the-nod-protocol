@@ -24,6 +24,10 @@ export type NodListener = (action: NodAction, startedAt: number) => void;
 export type NodStartListener = (direction: NodDirection, time: number) => void;
 /** BOSS was tapped (or B pressed) while boss input is off. Not a nod. */
 export type StrayBossListener = (time: number) => void;
+/** Screen area whose touches nod input ignores. */
+export interface PointerArea {
+    contains(x: number, y: number): boolean;
+}
 
 /**
  * Listens to a scene's pointer and keyboard input and emits 'nodStart', 'nod' and 'strayBoss'.
@@ -35,6 +39,7 @@ export class NodInput {
     private readonly tracker = new GestureTracker(INPUT_CONFIG);
     private readonly bossButton: BossButton;
     private readonly handledKeyEvents = new WeakSet<KeyboardEvent>();
+    private readonly ignoredAreas: PointerArea[] = [];
 
     constructor(private readonly scene: Scene) {
         this.bossButton = new BossButton(scene);
@@ -77,6 +82,11 @@ export class NodInput {
         this.bossButton.setVisible(visible);
     }
 
+    /** A touch that starts in this area (e.g. the debug panel) is never a swipe or tap. */
+    ignorePointersIn(area: PointerArea): void {
+        this.ignoredAreas.push(area);
+    }
+
     destroy(): void {
         this.removeListeners();
         this.scene.events.off(Scenes.Events.SHUTDOWN, this.destroy, this);
@@ -106,6 +116,7 @@ export class NodInput {
     }
 
     private handlePointerDown(pointer: Input.Pointer): void {
+        if (this.ignoredAreas.some((area) => area.contains(pointer.x, pointer.y))) return;
         const now = performance.now();
         // A touch that starts on the BOSS button never reaches the swipe / tap tracker.
         if (this.bossButton.contains(pointer.x, pointer.y)) {

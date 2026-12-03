@@ -273,7 +273,7 @@ Read CLAUDE.md and docs/GAME_SPEC.md. Add pace phases, the difficulty ramp, rule
 - Staggered pairs (from encounter 25): sometimes spawn two guys, one a few steps behind the other. Each gets his own decision window, and the front guy is judged first.
 - 'together' rule: two friends side by side count as ONE encounter. One UP_NOD is correct; a second nod during the window is wrong.
 - Rush hour (encounter 50+): some guys get two cues. Resolve the correct action with the spec's priority order (phone_call, then second_pass, then the main rule). Keep the priority list in nodRules.ts as data and add Vitest tests for it.
-- Debug overlay, toggled with the 0 key and hidden in production builds: encounter number, pace, worldSpeed, window length, gap and unlocked rules.
+- Extend the existing debug overlay (src/debug/, ?debug or the backtick key, works in production builds): add pace, worldSpeed, window length, gap and unlocked rules.
 
 Plan first, wait for my OK.
 ```

@@ -128,7 +128,7 @@ function drawBlock(g: Graphics, side: number, z1: number, z2: number, height: nu
     }
 }
 
-/** Static ground: sky, asphalt, the sidewalk trapezoid and the eye-contact zone band. */
+/** Static ground: sky, asphalt and the sidewalk trapezoid. (The eye-contact zone shows only in the debug overlay.) */
 function drawGround(g: Graphics): void {
     const vanishX = GAME_WIDTH / 2;
     g.fillStyle(0x23233a, 1).fillRect(0, VIEW.horizonY, GAME_WIDTH, GAME_HEIGHT - VIEW.horizonY);
@@ -137,8 +137,4 @@ function drawGround(g: Graphics): void {
     const right = project(VIEW.sidewalkHalfWidth, bottomZ);
     g.fillStyle(0x4a4a5e, 1);
     g.fillTriangle(vanishX, VIEW.horizonY, left.x, left.y, right.x, right.y);
-    const zoneTop = VIEW.eyeZoneY - VIEW.eyeZoneHeight / 2;
-    g.fillStyle(0xffffff, 0.07).fillRect(0, zoneTop, GAME_WIDTH, VIEW.eyeZoneHeight);
-    g.lineStyle(2, 0xffffff, 0.15).lineBetween(0, zoneTop, GAME_WIDTH, zoneTop);
-    g.lineBetween(0, zoneTop + VIEW.eyeZoneHeight, GAME_WIDTH, zoneTop + VIEW.eyeZoneHeight);
 }

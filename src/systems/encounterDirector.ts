@@ -1,4 +1,5 @@
 import type { Scene } from 'phaser';
+import { playSound } from '../audio/sounds';
 import { GAME_CONFIG } from '../data/gameConfig';
 import { Guy } from '../objects/Guy';
 import { TimerBar } from '../objects/feedback';
@@ -12,6 +13,8 @@ interface LiveGroup {
     group: EncounterGroup;
     guys: Guy[];
     window: DecisionWindow | null;
+    /** Eye contact (eyes, ring) has ended because the window closed. */
+    contactEnded: boolean;
 }
 
 /** guy is null if he has already walked off screen; the outcome still counts. */
@@ -26,7 +29,7 @@ const GROUP_SPREAD_X = 0.3;
  * nods, and reports each outcome. Windows run on the game clock; nod times are converted to it.
  */
 export class EncounterDirector {
-    private readonly spawner = new EncounterSpawner();
+    private readonly spawner: EncounterSpawner;
     private readonly timerBar: TimerBar;
     private groups: LiveGroup[] = [];
     private secondsToNextSpawn = 0;
@@ -46,8 +49,15 @@ export class EncounterDirector {
         private readonly scene: Scene,
         private readonly scroller: WorldScroller,
         private readonly onOutcome: OutcomeListener,
+        firstEncounter = 1,
     ) {
+        this.spawner = new EncounterSpawner(Math.random, GAME_CONFIG.spawn, firstEncounter);
         this.timerBar = new TimerBar(scene);
+    }
+
+    /** Number of the most recently spawned encounter (0 before the first). */
+    get encounterCount(): number {
+        return this.spawner.encounterCount;
     }
 
     /** deltaSeconds is the (clamped) simulated step; realNow is performance.now(). */
@@ -59,6 +69,7 @@ export class EncounterDirector {
         this.spawnWhenDue(deltaSeconds);
         this.openWindows(this.gameTime);
         this.finishWindows(this.gameTime);
+        this.endEyeContact(this.gameTime);
         this.showTimer(this.gameTime);
     }
 
@@ -105,7 +116,7 @@ export class EncounterDirector {
             return new Guy(this.scene, rule, GAME_CONFIG.view.farZ, GAME_CONFIG.view.guyLaneX + offset);
         });
         guys.forEach((guy) => this.scroller.addGuy(guy));
-        this.groups.push({ group, guys, window: null });
+        this.groups.push({ group, guys, window: null, contactEnded: false });
         this.secondsToNextSpawn = this.spawner.spacingSeconds(group);
     }
 
@@ -114,6 +125,17 @@ export class EncounterDirector {
             if (live.window || (live.guys[0]?.z ?? Infinity) > ZONE_Z) continue;
             const times = { opensAt: now, closesAt: now + live.group.windowSeconds * 1000 };
             live.window = new DecisionWindow(requirementsOf(live.group), times, GAME_CONFIG.window.settleMaxMs);
+            live.guys.forEach((guy) => guy.startEyeContact());
+            playSound('eye_contact');
+        }
+    }
+
+    /** At closesAt (when the timer bar hides) every guy in the group drops eye contact, once. */
+    private endEyeContact(now: number): void {
+        for (const live of this.groups) {
+            if (!live.window || live.contactEnded || now < live.window.times.closesAt) continue;
+            live.contactEnded = true;
+            live.guys.filter((guy) => !guy.isGone).forEach((guy) => guy.endEyeContact());
         }
     }
 

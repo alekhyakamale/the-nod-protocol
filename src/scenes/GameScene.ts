@@ -1,6 +1,8 @@
 import { Scene } from 'phaser';
 import { GAME_CONFIG } from '../data/gameConfig';
 import { MISSED_CAPTION } from '../data/nodRules';
+import { DebugOverlay } from '../debug/DebugOverlay';
+import { debugState } from '../debug/debugSettings';
 import { NodInput } from '../input/nodInput';
 import { showFeedback, type FeedbackKind } from '../objects/feedback';
 import type { Guy } from '../objects/Guy';
@@ -31,6 +33,7 @@ export class GameScene extends Scene {
     private hud!: Hud;
     private lives!: LivesSystem;
     private score!: ScoreSystem;
+    private debug!: DebugOverlay;
     private over = false;
 
     constructor() {
@@ -44,8 +47,10 @@ export class GameScene extends Scene {
         this.scroller = new WorldScroller(this);
         this.player = new Player(this);
         this.hud = new Hud(this);
-        this.director = new EncounterDirector(this, this.scroller, (o, rule, guy) => this.applyOutcome(o, rule, guy));
-        this.listenForNods();
+        const firstEncounter = debugState.enabled ? debugState.startEncounter : 1;
+        this.director = new EncounterDirector(this, this.scroller, (o, rule, guy) => this.applyOutcome(o, rule, guy), firstEncounter);
+        this.debug = new DebugOverlay(this, () => this.scene.restart());
+        this.listenForNods().ignorePointersIn(this.debug);
         this.refreshHud();
     }
 
@@ -53,12 +58,14 @@ export class GameScene extends Scene {
         const step = Math.min(deltaMs / 1000, MAX_STEP_SECONDS);
         this.director.removePassed(this.scroller.update(step));
         this.director.update(step, performance.now());
+        this.debug.update(this.director.encounterCount);
     }
 
-    private listenForNods(): void {
+    private listenForNods(): NodInput {
         const input = new NodInput(this);
         input.onNodStart((direction) => this.handleNodStart(direction));
         input.onNod((action, startedAt) => this.handleNod(action, startedAt));
+        return input;
     }
 
     /** The nod animation starts at once; judging waits for the resolved action. */
@@ -91,7 +98,7 @@ export class GameScene extends Scene {
     private loseDrop(caption: string, kind: FeedbackKind, guy: Guy | null): void {
         this.score.breakCombo();
         this.lives.loseOne();
-        guy?.stare();
+        guy?.stare(kind === 'wrong');
         this.popup(guy, caption, kind);
         if (this.lives.isDead) this.endRun(caption);
     }

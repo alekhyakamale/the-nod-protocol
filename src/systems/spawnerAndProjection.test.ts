@@ -47,6 +47,13 @@ describe('EncounterSpawner', () => {
         expect(spawner.spacingSeconds(first)).toBeCloseTo(1.7 + 1.0);
     });
 
+    it('can start at a later encounter number', () => {
+        const spawner = new EncounterSpawner(() => 0, GAME_CONFIG.spawn, 25);
+        expect(spawner.encounterCount).toBe(24);
+        expect(spawner.next().number).toBe(25);
+        expect(new EncounterSpawner(() => 0, GAME_CONFIG.spawn, 0).next().number).toBe(1);
+    });
+
     it('IGNORE guys add no extra window time', () => {
         const phone = NOD_RULES.filter((r) => r.id === 'phone_call');
         expect(windowSecondsFor(phone)).toBeCloseTo(1.4);
