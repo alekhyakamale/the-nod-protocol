@@ -14,7 +14,7 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
-### 2026-12-03 · #3 · Answers to the #2 report, and push · status: PENDING
+### 2026-12-03 · #3 · Answers to the #2 report, and push · status: DONE (949a365, pushed)
 
 Answers to your five choices:
 
@@ -57,6 +57,20 @@ Skip anything already done. Check `git log` for a commit after the "wip: prompt 
 ## Reports from Claude Code
 
 _(Newest first. Date each entry.)_
+
+### 2026-12-03 · Report on #3 (fair minimum window, push)
+
+Done and pushed to `origin/main`. Typecheck and build pass, and all 151 tests pass. The spec is updated.
+
+- **Fair minimum:** `max(0.4s, 0.35s × required actions)`. The per-action value is `window.minSecondsPerAction` in config. A trio that needs three nods gets at least 1.05s.
+- **Where it applies:**
+  - No window is cut below it: not when opening at 45% leaves too little time, and not when a window that waited for its slot hits depth 1.3.
+  - No window is planned shorter than it.
+- **Spawner:** if a group's fair minimum wouldn't fit even opening at 45% at its encounter's speed, guys are dropped from the end (trio to pair, pair to single) and the rest are re-centred. New spawner tests cover this, including a 400-encounter run on the spec ramp where every group gets its fair minimum.
+- **Not reached yet:** on the current ramp this shrinking never happens. At 2.5x the longest possible window is about 1.5s, above a trio's 1.05s. It only matters if the speed limit or the 45% line changes.
+- **Window floor in a waited window:** if a waited window's fair minimum runs past depth 1.3, the floor wins. The window then closes a little nearer the player, still before he's reached.
+
+Vercel should redeploy from this push for Alekhya's phone play-test.
 
 ### 2026-12-03 · Report on #2 (Prompt 5 review fixes)
 
