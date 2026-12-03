@@ -91,8 +91,11 @@ export class NodInput {
     }
 
     private handleKeyDown(event: KeyboardEvent): void {
-        // Phaser 4.0 re-dispatches its whole per-frame key queue every time a new key event
-        // arrives, so the same keydown can reach us several times in one frame. Handle each once.
+        // Workaround for Phaser 4.2.1 (also 4.0.0): KeyboardManager re-dispatches its whole
+        // per-frame key queue on every new key event (keydown or keyup), so one keydown can
+        // reach this handler several times when keys land in the same frame (e.g. releasing W
+        // while pressing S). Measured: 3 presses in one frame gave 23 nods without this.
+        // Handle each event once. Re-test before removing after a Phaser upgrade.
         if (this.handledKeyEvents.has(event)) return;
         this.handledKeyEvents.add(event);
         if (event.repeat) return; // holding a key gives one nod
