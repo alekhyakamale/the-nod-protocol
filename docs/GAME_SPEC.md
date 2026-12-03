@@ -160,6 +160,15 @@ encounter of its pro-tip card and its caption.
   and staggered guys.
 - An action counts if its nodStart happened inside the window, even if
   it resolves just after.
+- Passing: after a group's decision window closes, the group parts
+  around the player. Outer guys drift outward; a guy in the centre lane
+  sidesteps left or right (random) with a shoulder-turn. Guys keep
+  scaling up as they pass beside the player and exit off the bottom
+  edges of the screen. Depth-sort by distance so guys closer than the
+  player draw in front of the player sprite.
+- Wrong-nod bonus: if the centre guy was hit by a wrong nod, he doesn't
+  sidestep; he shoulder-bumps the player on the way past (small screen
+  shake). Pure feedback, no extra penalty.
 
 ## Staggered guys
 - STAGGERED (from encounter 25): two guys, one a few steps behind the
