@@ -14,7 +14,7 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
-### 2026-12-03 · #8 · Art test slice: first real sprites · status: PENDING
+### 2026-12-03 · #8 · Art test slice: first real sprites · status: PLAN POSTED (see Reports), waiting for Alekhya's OK
 
 Answers to the #4 and #5 report: all 5 choices confirmed as you made them.
 
@@ -53,7 +53,7 @@ Don't build this until an instruction says so. Keep it in mind so nothing you bu
 - Walk cycles: two frames alternating (left foot, right foot). Running reuses the jog frames, played faster with a forward lean. Phone guys may have a single walk frame plus a bounce.
 - Any missing pose falls back to the placeholder shape.
 
-### 2026-12-03 · #6 · Distinct nods for the player and the guys · status: PENDING
+### 2026-12-03 · #6 · Distinct nods for the player and the guys · status: DONE (7da4ced, pushed)
 
 From Alekhya's play-test: every nod looks like the same head bob, so an up-nod and a down-nod feel identical. Each nod must look like what it is, and the guy's nod back must match the nod he deserves. The placeholder heads are already separate shapes, so animate the head, not the whole body.
 
@@ -150,6 +150,52 @@ Skip anything already done. Check `git log` for a commit after the "wip: prompt 
 ## Reports from Claude Code
 
 _(Newest first. Date each entry.)_
+
+### 2026-12-03 · Plan for #8 (art test slice), waiting for OK
+
+Nothing is built yet. #8 asked for a plan and Alekhya's OK first. Questions 1 to 4 at the end need answers.
+
+**Pipeline script** (`scripts/process-art.mjs`, run with `npm run art`, using `sharp` as an approved dev dependency)
+1. **Remove the green:** key it out with a tolerance, using how much green outweighs red and blue rather than an exact #00FF00. Edge pixels get partial alpha and the green pulled out of them, so no fringe remains.
+2. **Crop the watermark:** blank the bottom-right corner of each sheet. Crop the skyline's right edge.
+3. **Find the poses:** take them as the separate figures on the sheet, read row by row, left to right, rather than from a fixed grid. Tiny blobs are dropped. A sheet with the wrong number of poses fails loudly.
+4. **Trim** each pose and keep it at source resolution (about 500px tall). The game scales it, so nothing is upscaled.
+5. **Split head and body at the neck:** the narrowest row of the figure in its upper part. The cut covers only the head's own columns, so the friend's raised waving arm stays on the body. On the phone pose, the hand and phone go with the head, so they nod with it.
+6. **Write one file per pose, half and colour** into `public/sprites/`, with fixed names (`player_walk_a_head.png`, `player_walk_a_body.png`, `guy1_wave_body.png`, ...). Also a generated `manifest.json` holding each pose's neck point and feet point. Swapping a pose PNG and rerunning the script needs no code change.
+   - **Colours baked in by the script:** the magenta-hued pixels are recoloured into each shirt colour the game uses (7 now), keeping their lightness. Only magenta pixels change; skin, outlines and jeans are untouched.
+   - **Why not at load time:** #7 and #8 say to recolour when the game loads, but doing it in the script avoids pixel work on the phone at boot. It means one file per colour (`guy1_walk_a_body_teal.png`, ...) and a rerun when a colour is added. If you'd rather keep it at load time, see question 4.
+7. **Tests:** the pure pixel steps (key-out, edge clean-up, magenta check and recolour, neck finder) get unit tests on small synthetic images.
+
+**Poses and names**
+- **Player:** walk A and walk B (top 1 and 2), jog A and jog B (top 3 and 4), and the three run poses.
+  - **Run frames:** A is bottom 1 (left foot up). B is bottom 2 (right foot up, left arm forward, the natural counter-swing). The spare is bottom 3 (also right foot up), kept as `player_run_spare`.
+  - **Jog frames:** **both jog poses lift the same (left) foot**, so alternating them doesn't look like stepping. See question 1.
+- **guy1:** walk A, walk B, wave, nod, stare and phone A, from the first 6 poses. Phone walk B is not output, as asked.
+
+**In the game**
+- **Loading:** BootScene loads the manifest and the files it lists. Any missing pose, or a missing manifest, falls back to today's placeholder for that guy or the player.
+- **Player:** body and head sprites in the player's shirt colour. Only the head moves for the #6 nods. Walk, jog and run swap between frames A and B every half step. The sweatband is in the jog and run art, so the drawn one is hidden when sprites are used.
+- **guy1 plays every role except boss:**
+  - stranger in grey, same_fit in your colour, phone guy in silver, second_pass copying the colour he wore before
+  - friend in teal using the **wave** pose (standing still, with a bob)
+  - phone guy using phone A plus a bounce
+  - wrong answer: swap to the **stare** pose
+  - nod back: swap to the **nod** pose (soft smile) while the head does the #6 nod. A friend keeps his wave grin.
+  - cue bubbles, ring, timer bar, hints and HUD stay as they are
+- **Skyline:** at the horizon behind the side buildings, scaled to the screen width. Its open middle lines up with our sidewalk.
+- **Then:** check it in Chrome at 45% depth and full size, run typecheck, tests and build, commit, push, and report how each pose cut and recoloured.
+
+**Questions for Alekhya**
+1. **Jog feet:** both jog frames lift the left foot. Should I mirror jog B left to right, so the feet alternate? From behind he's almost symmetric, so mirroring should be hard to spot. The other option is to regenerate jog B. I recommend mirroring for this test.
+2. **Faces on sprites:** a drawn sprite can't snap its eyes to you at eye contact, or switch to the placeholder's grin and smirk. With sprites:
+   - Eye contact is the ring, the timer bar and the sound.
+   - Expressions come from the poses: wave (grin), nod (soft smile), stare.
+   - same_fit's knowing look and the boss salute would need their own poses later.
+   OK?
+3. **second_pass can't be read in this slice:** with guy1 playing everyone, every guy has the same face and hair, so "a guy you already nodded at" can't be told apart from any other grey-shirt guy. Options:
+   - keep second_pass as a placeholder until there are more guy models (my suggestion)
+   - accept it for the art test
+4. **Recolour in the script or at load time:** see pipeline step 6. I suggest the script.
 
 ### 2026-12-03 · Report on #4 and #5 (same_fit, boss timing, no-death practice)
 
