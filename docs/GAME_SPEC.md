@@ -32,12 +32,19 @@ Tagline: Who leaked this to the ladies?
   (bigger groups) and faster speeds open it higher up.
 - A window is cut only when even opening at 45% doesn't leave enough
   walking time for the full window: then it is shortened to what opening
-  at 45% allows (closing at depth 1.5, never below 0.4s). The debug
-  overlay marks such a window SHORTENED.
+  at 45% allows (closing at depth 1.5, never below the group's fair
+  minimum). The debug overlay marks such a window SHORTENED.
 - A window that opened late because it waited for its slot (speed rose
   while its group was on the way) is not cut for that. It must still
   close before the group reaches the player: by depth 1.3 at the latest
-  (again never below 0.4s).
+  (again never below the group's fair minimum).
+- Fair minimum: 0.35s per required action (minSecondsPerAction), never
+  below 0.4s. A trio needing three nods gets at least 1.05s. No window
+  is ever cut below it, and every planned window is at least that long.
+- The spawner never creates a group whose fair minimum wouldn't fit even
+  opening at 45% down at its speed: a trio becomes a pair, a pair a
+  single (guys dropped from the end, the rest re-centred). On the spec
+  ramp this never triggers (at 2.5x the longest window is about 1.5s).
 - Cuts smaller than one frame are ignored (not cut, not flagged). At a
   steady speed a window can open a few frames late and close a hair
   below depth 1.5.

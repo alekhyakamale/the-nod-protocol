@@ -2,9 +2,9 @@ import { GAME_CONFIG } from '../data/gameConfig';
 import type { Guy } from '../objects/Guy';
 import { DecisionWindow } from './decisionWindow';
 import { EncounterCaption } from './encounterCaption';
-import { requirementsOf, type EncounterGroup } from './encounterSpawner';
+import { requiredActions, requirementsOf, type EncounterGroup } from './encounterSpawner';
 import { planPassing } from './passing';
-import { fitWindow } from './windowDepth';
+import { fitWindow, minWindowSeconds } from './windowDepth';
 
 /** One encounter on the sidewalk: its guys, its decision window once open, and its passing. */
 export class LiveGroup {
@@ -41,7 +41,8 @@ export class LiveGroup {
 
     /** Opens the window now, cut only if 45% down left too little time (cuts under frameSeconds ignored). Returns when it closes. */
     open(now: number, worldSpeed: number, frameSeconds: number): number {
-        const fitted = fitWindow(this.group.windowSeconds, this.z, worldSpeed, frameSeconds);
+        const required = requiredActions(this.guys.map((guy) => guy.rule));
+        const fitted = fitWindow(this.group.windowSeconds, this.z, worldSpeed, frameSeconds, minWindowSeconds(required));
         this.shortened = fitted.shortened;
         const times = { opensAt: now, closesAt: now + fitted.seconds * 1000 };
         this.window = new DecisionWindow(requirementsOf(this.group), times, GAME_CONFIG.window.settleMaxMs);

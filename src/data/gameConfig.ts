@@ -47,8 +47,10 @@ export const GAME_CONFIG = {
         closeZ: 1.5,
         /** A window that opened late (it waited for its slot) still closes by this depth, so the group can part. */
         lastCloseZ: 1.3,
-        /** A shortened window is never shorter than this. */
+        /** A shortened window is never shorter than this... */
         minSeconds: 0.4,
+        /** ...nor than this per required action (a trio needs three gestures; a boss nod takes up to 0.4s to resolve). */
+        minSecondsPerAction: 0.35,
     },
     /** The ramp: every levelEvery encounters, each lever steps once, never past its limit. */
     difficulty: {

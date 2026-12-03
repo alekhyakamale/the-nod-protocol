@@ -6,6 +6,7 @@ import { decidingRule } from './cues';
 import { difficultyAt } from './difficulty';
 import type { GuyRequirement } from './judge';
 import { allFriendBoosted, availableRules, isBoosted } from './unlocks';
+import { longestWindow, minWindowSeconds } from './windowDepth';
 
 type SpawnConfig = typeof GAME_CONFIG.spawn;
 
@@ -34,10 +35,19 @@ export function requirementsOf(group: EncounterGroup): GuyRequirement[] {
     return group.guys.map((guy) => ({ ruleId: guy.rule.id, action: guy.rule.correct }));
 }
 
-export function windowSecondsFor(rules: readonly NodRule[], baseWindow: number): number {
-    const required = rules.filter((rule) => rule.correct !== 'IGNORE').length;
-    return Math.round((baseWindow + GAME_CONFIG.window.extraPerAction * required) * 1000) / 1000;
+export function requiredActions(rules: readonly NodRule[]): number {
+    return rules.filter((rule) => rule.correct !== 'IGNORE').length;
 }
+
+/** Base window + extra per required action, never below the group's fair minimum. */
+export function windowSecondsFor(rules: readonly NodRule[], baseWindow: number): number {
+    const required = requiredActions(rules);
+    const planned = Math.max(baseWindow + GAME_CONFIG.window.extraPerAction * required, minWindowSeconds(required));
+    return Math.round(planned * 1000) / 1000;
+}
+
+/** Longest window encounter n can get (opening at 45% down at its difficulty's speed). */
+const longestAt = (n: number): number => longestWindow(difficultyAt(n).worldSpeed);
 
 /**
  * Builds encounter groups from the unlocked rules and the difficulty ramp. Pure apart from the
@@ -47,11 +57,15 @@ export class EncounterSpawner {
     private count: number;
     private staggerNext = false;
 
-    /** firstEncounter > 1 skips ahead (the debug overlay's 'start at encounter N'). */
+    /**
+     * firstEncounter > 1 skips ahead (the debug overlay's 'start at encounter N').
+     * maxWindowAt: the longest window encounter n can get; groups are shrunk to fit their fair minimum.
+     */
     constructor(
         private readonly random: () => number = Math.random,
         firstEncounter = 1,
         private readonly config: SpawnConfig = GAME_CONFIG.spawn,
+        private readonly maxWindowAt: (n: number) => number = longestAt,
     ) {
         this.count = Math.max(1, Math.floor(firstEncounter)) - 1;
     }
@@ -68,7 +82,7 @@ export class EncounterSpawner {
         this.staggerNext = false;
         const size = staggered ? 1 : this.pickSize(difficulty.maxGroupSize);
         if (size === 1 && !staggered) this.maybeStagger();
-        const guys = this.pickGuys(size, memory);
+        const guys = this.fitFairMinimum(this.pickGuys(size, memory));
         return {
             number: this.count,
             guys,
@@ -94,6 +108,19 @@ export class EncounterSpawner {
             const laneX = (i - (size - 1) / 2) * this.config.groupSpreadX;
             return { ...this.dress(rule, memory), laneX };
         });
+    }
+
+    /**
+     * A group whose fair minimum window wouldn't fit even opening at 45% down loses guys from the
+     * end (a trio becomes a pair, a pair a single) and is re-centred.
+     */
+    private fitFairMinimum(guys: SpawnedGuy[]): SpawnedGuy[] {
+        const longest = this.maxWindowAt(this.count);
+        let fitted = guys;
+        while (fitted.length > 1 && minWindowSeconds(requiredActions(fitted.map((g) => g.rule))) > longest + 1e-6) {
+            fitted = fitted.slice(0, -1);
+        }
+        return fitted.map((guy, i) => ({ ...guy, laneX: (i - (fitted.length - 1) / 2) * this.config.groupSpreadX }));
     }
 
     /** Weighted by unlock boost; second_pass only once someone has been nodded at. */

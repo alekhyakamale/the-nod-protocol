@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { GAME_CONFIG } from '../data/gameConfig';
 import { NOD_RULES, ruleById } from '../data/nodRules';
 import type { GuyAppearance } from '../objects/guyLooks';
-import { EncounterSpawner, weightedIndex, windowSecondsFor } from './encounterSpawner';
+import { difficultyAt } from './difficulty';
+import { EncounterSpawner, weightedIndex, windowSecondsFor, type EncounterGroup } from './encounterSpawner';
 import { depthAtScreenY, project } from './projection';
 import { availableRules } from './unlocks';
+import { fitWindow, longestWindow, minWindowSeconds } from './windowDepth';
 
 /** Deterministic pseudo-random source for tests. */
 function seeded(seed: number): () => number {
@@ -76,6 +78,44 @@ describe('EncounterSpawner', () => {
         const spawner = new EncounterSpawner(() => 0.99, 45); // last weight -> size 3
         const trio = spawner.next();
         expect(trio.guys.map((g) => g.laneX)).toEqual([-0.32, 0, 0.32]);
+    });
+
+    describe('fair minimum window (0.35s per required action, at least 0.4s)', () => {
+        const required = (group: EncounterGroup) => group.guys.filter((g) => g.rule.correct !== 'IGNORE').length;
+
+        it('scales with required actions', () => {
+            expect([0, 1, 2, 3].map(minWindowSeconds)).toEqual([0.4, 0.4, 0.7, 1.05].map((s) => expect.closeTo(s, 6)));
+        });
+
+        it('a trio that would not fit becomes a pair, a pair a single, re-centred', () => {
+            const tight = (longest: number) => new EncounterSpawner(() => 0.99, 45, GAME_CONFIG.spawn, () => longest);
+            for (let i = 0; i < 20; i += 1) {
+                const group = tight(0.8).next();
+                expect(minWindowSeconds(required(group))).toBeLessThanOrEqual(0.8);
+                expect(group.guys.reduce((sum, g) => sum + g.laneX, 0)).toBeCloseTo(0);
+            }
+            expect(tight(0.45).next().guys.length).toBeLessThanOrEqual(new EncounterSpawner(() => 0.99, 45).next().guys.length);
+        });
+
+        it('never shrinks a group when its minimum fits, and always keeps at least one guy', () => {
+            expect(new EncounterSpawner(() => 0.99, 45, GAME_CONFIG.spawn, () => 10).next().guys).toHaveLength(3);
+            expect(new EncounterSpawner(() => 0.99, 45, GAME_CONFIG.spawn, () => 0.1).next().guys).toHaveLength(1);
+        });
+
+        it('on the spec ramp every group gets its fair minimum, even opening at 45%', () => {
+            const spawner = new EncounterSpawner(seeded(11), 1);
+            for (let i = 0; i < 400; i += 1) {
+                const group = spawner.next();
+                const fair = minWindowSeconds(required(group));
+                expect(fair).toBeLessThanOrEqual(longestWindow(difficultyAt(group.number).worldSpeed));
+                expect(group.windowSeconds).toBeGreaterThanOrEqual(fair - 1e-9);
+            }
+        });
+
+        it('a cut window never goes below the fair minimum', () => {
+            const cut = fitWindow(1.5, 1.4, 2.5, 0, minWindowSeconds(3));
+            expect(cut).toEqual({ seconds: expect.closeTo(1.05, 6), shortened: true });
+        });
     });
 
     it('second_pass only spawns once someone has been nodded at, and copies his look', () => {

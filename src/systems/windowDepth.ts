@@ -28,17 +28,34 @@ export interface FittedWindow {
     shortened: boolean;
 }
 
+/** Longest window possible at this speed: opening at 45% down and closing at closeZ. */
+export function longestWindow(worldSpeed: number): number {
+    return (EARLIEST_OPEN_Z - WINDOW.closeZ) / approachSpeed(worldSpeed);
+}
+
+/**
+ * The fair minimum for a group: minSecondsPerAction per required action, never below
+ * minSeconds. A window is never cut shorter than this.
+ */
+export function minWindowSeconds(requiredActions: number): number {
+    return Math.max(WINDOW.minSeconds, WINDOW.minSecondsPerAction * requiredActions);
+}
+
 /**
  * A window opening now, with the group at depth z. It is cut only when opening at 45% down
  * leaves too little walk before closeZ. A window that opened late (it waited for its slot) is
  * not cut for that, but must still close by lastCloseZ, before the group reaches the player.
- * Cuts smaller than toleranceSeconds (one frame) are ignored.
+ * Never cut below minSeconds (the group's fair minimum). Cuts under toleranceSeconds (one frame) are ignored.
  */
-export function fitWindow(windowSeconds: number, z: number, worldSpeed: number, toleranceSeconds = 0): FittedWindow {
-    const speed = approachSpeed(worldSpeed);
-    const fromEarliest = (EARLIEST_OPEN_Z - WINDOW.closeZ) / speed;
-    const beforePlayer = (z - WINDOW.lastCloseZ) / speed;
-    const limit = Math.min(fromEarliest, beforePlayer);
+export function fitWindow(
+    windowSeconds: number,
+    z: number,
+    worldSpeed: number,
+    toleranceSeconds = 0,
+    minSeconds: number = WINDOW.minSeconds,
+): FittedWindow {
+    const beforePlayer = (z - WINDOW.lastCloseZ) / approachSpeed(worldSpeed);
+    const limit = Math.min(longestWindow(worldSpeed), beforePlayer);
     if (windowSeconds <= limit + toleranceSeconds + 1e-6) return { seconds: windowSeconds, shortened: false };
-    return { seconds: Math.max(WINDOW.minSeconds, limit), shortened: true };
+    return { seconds: Math.min(windowSeconds, Math.max(minSeconds, limit)), shortened: true };
 }

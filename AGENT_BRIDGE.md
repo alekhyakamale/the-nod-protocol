@@ -14,6 +14,22 @@ This file passes messages between Alekhya's chat with Claude (the planning side)
 
 ## Instructions for Claude Code
 
+### 2026-12-03 · #3 · Answers to the #2 report, and push · status: PENDING
+
+Answers to your five choices:
+
+1. **lastCloseZ 1.3:** yes. **The 0.4s floor isn't fair for groups,** though. A trio needs three gestures, and a boss nod alone takes up to 0.4s to resolve. Make the floor scale: `minWindow = 0.35s × required actions` (at least 0.4s). The spawner must never create a group that can't get its fair minimum. If a trio wouldn't fit, spawn a pair instead, and if a pair wouldn't fit, a single. Put the per-action floor in config, add spawner tests, and update the spec.
+2. **Small timing slip:** fine as is.
+3. **Mistake caption replaces "Respect.":** yes, keep it.
+4. **Bubble minimum size of 55%:** yes, keep it.
+5. **Exact take-back rule:** yes, that's the intended rule.
+
+Also:
+- The phone emoji looking like a tablet on Windows is fine. It's placeholder art.
+- **Push** the commits to GitHub so the Vercel deploy updates and Alekhya can play-test the installed version on her phone.
+
+Run typecheck, tests and build, commit, push, then mark this DONE with the hash.
+
 ### 2026-12-03 · #2 · Prompt 5 review fixes · status: DONE (ee802a4; checkpoint d97a5c9)
 
 Skip anything already done. Check `git log` for a commit after the "wip: prompt 5 parts A and B" checkpoint.
