@@ -13,7 +13,7 @@ const COLORS: Readonly<Record<FeedbackKind, string>> = {
 };
 
 /** Rising, fading caption ('Respect.', a wrong-answer caption, or '...bro?'). */
-export function showFeedback(scene: Scene, x: number, y: number, text: string, kind: FeedbackKind): void {
+export function showFeedback(scene: Scene, x: number, y: number, text: string, kind: FeedbackKind): GameObjects.Text {
     const popup = scene.add
         .text(Math.min(GAME_WIDTH - MARGIN, Math.max(MARGIN, x)), y, text, {
             fontFamily: 'Arial Black, Arial',
@@ -33,6 +33,25 @@ export function showFeedback(scene: Scene, x: number, y: number, text: string, k
         duration: 600,
         onComplete: () => popup.destroy(),
     });
+    return popup;
+}
+
+/**
+ * The one caption per encounter on screen: a new caption for the same encounter (a mistake after
+ * 'Respect.') replaces the old popup. Remembers the last mistake caption for the game over screen.
+ */
+export class CaptionPopups {
+    private current: { encounter: number; popup: GameObjects.Text } | null = null;
+    lastMistake = '';
+
+    show(encounter: number, caption: { text: string; mistake: boolean }, create: () => GameObjects.Text): void {
+        if (caption.mistake) this.lastMistake = caption.text;
+        if (this.current?.encounter === encounter) {
+            this.current.popup.scene?.tweens.killTweensOf(this.current.popup);
+            this.current.popup.destroy();
+        }
+        this.current = { encounter, popup: create() };
+    }
 }
 
 /** Small shrinking bar above the group while its decision window is open. */

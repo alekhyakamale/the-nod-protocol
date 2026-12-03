@@ -50,6 +50,7 @@ export const NOD_RULES: readonly NodRule[] = [
         correct: 'IGNORE',
         wrongCaption: "He's on a call, bro.",
         unlocksAt: 30,
+        hint: 'let_pass',
     },
     {
         id: 'together',
@@ -69,6 +70,7 @@ export const NOD_RULES: readonly NodRule[] = [
         correct: 'IGNORE',
         wrongCaption: "You already nodded. Now it's weird.",
         unlocksAt: 40,
+        hint: 'let_pass',
     },
 ];
 
@@ -80,6 +82,9 @@ export const CUE_PRIORITY: readonly NodRuleId[] = ['phone_call', 'second_pass'];
 
 /** Caption shown when the decision window closes with no nod and one was needed. */
 export const MISSED_CAPTION = '...bro?';
+
+/** The same, when several guys in a group were missed (shown once for the encounter). */
+export const MISSED_GROUP_CAPTION = '...bros?';
 
 /** Caption for a BOSS tap ('strayBoss') during a decision window with no boss-type guy. */
 export const STRAY_BOSS_CAPTION = "He's not the boss, bro.";

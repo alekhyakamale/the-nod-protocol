@@ -20,6 +20,8 @@ interface Simulated {
     opensAt?: number;
     closesAt?: number;
     closeZ?: number;
+    openZ?: number;
+    shortened?: boolean;
 }
 
 /** Runs the director's spawn/open logic headless for `seconds`, at 60 fps, with the given speed curve. */
@@ -41,7 +43,9 @@ function simulate(firstEncounter: number, seconds: number, speedAt: (t: number, 
         for (const g of groups) {
             g.z -= approachSpeed(speed) * dt;
             if (g.opensAt !== undefined || g.z > openDepth(g.group.windowSeconds, speed) || !timeline.canOpen(g.group.number, now)) continue;
-            const fitted = fitWindow(g.group.windowSeconds, g.z, speed);
+            const fitted = fitWindow(g.group.windowSeconds, g.z, speed, dt);
+            g.openZ = g.z;
+            g.shortened = fitted.shortened;
             g.opensAt = now;
             g.closesAt = now + fitted.seconds * 1000;
             g.closeZ = g.z - approachSpeed(speed) * fitted.seconds;
@@ -79,12 +83,26 @@ describe('EncounterTimeline: only one decision window is ever open', () => {
         });
     }
 
-    it('at a steady speed every window closes by depth 1.5, before the group reaches the player', () => {
+    it('at a steady speed every window is uncut and closes at depth 1.5 (a few frames late at most)', () => {
         for (const first of [1, 25, 45, 100]) {
-            simulate(first, 200, () => difficultyAt(first).worldSpeed, first).forEach((g) => {
-                expect(g.closeZ!).toBeGreaterThanOrEqual(GAME_CONFIG.window.closeZ - 0.02);
+            const speed = difficultyAt(first).worldSpeed;
+            const tenthOfASecond = approachSpeed(speed) * 0.1;
+            simulate(first, 200, () => speed, first).forEach((g) => {
+                expect(g.closeZ!).toBeGreaterThanOrEqual(GAME_CONFIG.window.closeZ - tenthOfASecond);
+                expect(g.shortened).toBe(false);
             });
         }
+    });
+
+    it('a window that waited for its slot (speed rose on the way) is not cut, and still closes before the player', () => {
+        const opened = simulate(1, 400, RAMP, 7);
+        opened.forEach((g) => expect(g.closeZ!).toBeGreaterThan(GAME_CONFIG.passing.doneByZ));
+        const waited = opened.filter((g) => g.openZ! < openDepth(g.group.windowSeconds, difficultyAt(g.group.number).worldSpeed) - 0.05);
+        expect(waited.length).toBeGreaterThan(0);
+        waited.forEach((g) => {
+            if (g.shortened) expect(g.closeZ!).toBeCloseTo(GAME_CONFIG.window.lastCloseZ, 1);
+            else expect(g.closesAt! - g.opensAt!).toBeCloseTo(g.group.windowSeconds * 1000);
+        });
     });
 
     it('staggered pairs (from 25) get the short gap', () => {

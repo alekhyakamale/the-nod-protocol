@@ -55,14 +55,14 @@ export class NewRuleCard {
             add.text(cx, top + 610, rule.gesture, { ...TEXT, fontSize: '48px', color: '#3ddc84' }).setOrigin(0.5),
             add.text(cx, top + 710, 'Tap to continue', { ...TEXT, fontSize: '24px', color: '#9a9ab0' }).setOrigin(0.5),
         ]).setDepth(DEPTH);
-        this.sample = this.sampleGuy(rule, cx, top + 470);
+        this.sample = this.sampleGuy(rule, cx, top + 480);
     }
 
     /** A still sample of the guy, standing on the card. */
     private sampleGuy(rule: NodRule, x: number, feetY: number): Guy {
         const lookRule = rule.id === 'second_pass' ? 'stranger' : rule.id;
         const guy = new Guy(this.scene, { rule: ruleById(lookRule), laneX: 0, appearance: { lookRule, identity: randomIdentity(Math.random), onPhone: false } }, 1);
-        guy.place(x, feetY, 0.9, DEPTH + 1, 1, 'walk');
+        guy.place(x, feetY, 0.6, DEPTH + 1, 1, 'walk'); // small enough that his cue bubble clears the title
         guy.container.setDepth(DEPTH + 1);
         return guy;
     }

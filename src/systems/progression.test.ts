@@ -54,6 +54,21 @@ describe('window depth', () => {
         expect(EARLIEST_OPEN_Z - approachSpeed(2.5) * cut.seconds).toBeCloseTo(1.5);
     });
 
+    it('does not cut a window that waited for its slot, unless it would close past lastCloseZ', () => {
+        const late = openDepth(1.2, 1) - 0.1;
+        expect(fitWindow(1.2, late, 1)).toEqual({ seconds: 1.2, shortened: false });
+        const veryLate = 1.6;
+        const cut = fitWindow(1.2, veryLate, 1);
+        expect(cut.shortened).toBe(true);
+        expect(veryLate - approachSpeed(1) * cut.seconds).toBeCloseTo(1.3);
+    });
+
+    it('ignores cuts smaller than one frame', () => {
+        const limit = (EARLIEST_OPEN_Z - 1.5) / approachSpeed(2.5);
+        expect(fitWindow(limit + 0.01, EARLIEST_OPEN_Z, 2.5, 1 / 60).shortened).toBe(false);
+        expect(fitWindow(limit + 0.05, EARLIEST_OPEN_Z, 2.5, 1 / 60).shortened).toBe(true);
+    });
+
     it('the spec ramp never needs a cut window when opening on time', () => {
         for (let n = 1; n <= 200; n += 1) {
             const d = difficultyAt(n);
@@ -112,7 +127,10 @@ describe('TutorialTracker', () => {
         expect(tutorial.recordAppearance(ruleById('boss'))).toBe('boss');
     });
 
-    it('never hints IGNORE rules', () => {
-        expect(new TutorialTracker().recordAppearance(ruleById('phone_call'))).toBeNull();
+    it('hints IGNORE rules with "let him pass", also on their first 3 appearances', () => {
+        const tutorial = new TutorialTracker();
+        const hints = Array.from({ length: 4 }, () => tutorial.recordAppearance(ruleById('phone_call')));
+        expect(hints).toEqual(['let_pass', 'let_pass', 'let_pass', null]);
+        expect(tutorial.recordAppearance(ruleById('second_pass'))).toBe('let_pass');
     });
 });

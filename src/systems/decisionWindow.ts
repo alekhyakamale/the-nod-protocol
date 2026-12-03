@@ -17,8 +17,11 @@ export type WindowOutcome =
  */
 export class DecisionWindow {
     private readonly actions: TimedAction[] = [];
-    /** Guys who have already cost a drop (wrong or missed): each guy costs at most 1. */
-    private readonly penalized = new Set<number>();
+    /**
+     * Guys who have already cost a drop through a wrong action (each guy costs at most 1), and the
+     * first action that can no longer cover them: no take-backs.
+     */
+    private readonly penalized = new Map<number, number>();
     private coveredSeen = 0;
     private wrongSeen = 0;
     private strays = 0;
@@ -56,7 +59,7 @@ export class DecisionWindow {
         this.actions.push({ action, startedAt });
         const result = this.judge();
         const covered = result.covered.slice(this.coveredSeen).map((c) => ({ kind: 'correct' as const, guy: c.guy }));
-        const wrong = result.wrong.slice(this.wrongSeen).map(() => this.wrongOutcome(result, false));
+        const wrong = result.wrong.slice(this.wrongSeen).map((index) => this.takeBack(action) ?? this.wrongOutcome(result, index, false));
         this.coveredSeen = result.covered.length;
         this.wrongSeen = result.wrong.length;
         return [...covered, ...wrong];
@@ -66,7 +69,7 @@ export class DecisionWindow {
     addStray(at: number): WindowOutcome[] {
         if (this.done || !this.contains(at)) return [];
         this.strays += 1;
-        return [this.wrongOutcome(this.judge(), true)];
+        return [this.wrongOutcome(this.judge(), this.actions.length, true)];
     }
 
     /**
@@ -88,18 +91,28 @@ export class DecisionWindow {
     }
 
     private judge(): GroupJudgement {
-        return judgeGroup(this.guys, this.actions, this.times);
+        return judgeGroup(this.guys, this.actions, this.times, this.penalized);
+    }
+
+    /**
+     * No take-backs: an action that only a guy who is already wrong needed covers no one. It shows
+     * as wrong on him, with no points and no extra drop.
+     */
+    private takeBack(action: NodAction): WindowOutcome | null {
+        const guy = [...this.penalized.keys()].find((g) => this.guys[g]?.action === action);
+        return guy === undefined ? null : { kind: 'wrong', guy, costsDrop: false, stray: false };
     }
 
     /**
      * The guy who takes a wrong action and stares: the first uncovered guy who hasn't cost a drop yet,
-     * else any guy who hasn't, else (everyone has) the front guy, for free.
+     * else any guy who hasn't, else (everyone has) the first wrong guy again, for free.
+     * From actionIndex on, no action can cover him.
      */
-    private wrongOutcome(result: GroupJudgement, stray: boolean): WindowOutcome {
+    private wrongOutcome(result: GroupJudgement, actionIndex: number, stray: boolean): WindowOutcome {
         const fresh = (guy: number): boolean => !this.penalized.has(guy);
         const guy = result.uncovered.find(fresh) ?? this.guys.findIndex((_, i) => fresh(i));
-        if (guy === -1) return { kind: 'wrong', guy: 0, costsDrop: false, stray };
-        this.penalized.add(guy);
+        if (guy === -1) return { kind: 'wrong', guy: this.penalized.keys().next().value ?? 0, costsDrop: false, stray };
+        this.penalized.set(guy, actionIndex);
         return { kind: 'wrong', guy, costsDrop: true, stray };
     }
 }

@@ -43,14 +43,21 @@ function insideWindow(action: TimedAction, window: WindowTimes): boolean {
 }
 
 /**
+ * Guys already wrong (no take-backs): guy index -> index of the first action that can no longer
+ * cover him. Actions before that one are judged as if he were not blocked.
+ */
+export type BlockedGuys = ReadonlyMap<number, number>;
+
+/**
  * Judges one group's shared decision window, as in the spec's Groups section.
- * Pure and order-stable: re-running it with more actions only adds to the result,
- * so a scene can call it after every nod and act on what changed.
+ * Pure and order-stable: re-running it with more actions (and guys blocked from later actions)
+ * only adds to the result, so a scene can call it after every nod and act on what changed.
  */
 export function judgeGroup(
     guys: readonly GuyRequirement[],
     actions: readonly TimedAction[],
     window: WindowTimes,
+    blocked: BlockedGuys = new Map(),
 ): GroupJudgement {
     const result: GroupJudgement = { covered: [], wrong: [], accepted: [], outside: [], uncovered: [], passed: [] };
     const isCovered = guys.map(() => false);
@@ -58,12 +65,13 @@ export function judgeGroup(
     let upNods = 0;
 
     actions.forEach((timed, index) => {
+        const canCover = (guy: number): boolean => !isCovered[guy] && (blocked.get(guy) ?? Infinity) > index;
         if (!insideWindow(timed, window)) {
             result.outside.push(index);
         } else if (together) {
-            upNods = judgeTogether(timed.action, index, guys.length, upNods, isCovered, result);
+            upNods = judgeTogether(timed.action, index, guys.length, upNods, canCover, isCovered, result);
         } else {
-            judgeOne(timed.action, index, guys, isCovered, result);
+            judgeOne(timed.action, index, guys, canCover, isCovered, result);
         }
     });
 
@@ -77,15 +85,16 @@ export function judgeGroup(
     return result;
 }
 
-/** Normal matching: the action covers the first uncovered guy who needs it, else it is wrong. */
+/** Normal matching: the action covers the first uncovered (unblocked) guy who needs it, else it is wrong. */
 function judgeOne(
     action: NodAction,
     index: number,
     guys: readonly GuyRequirement[],
+    canCover: (guy: number) => boolean,
     isCovered: boolean[],
     result: GroupJudgement,
 ): void {
-    const guy = guys.findIndex((g, i) => !isCovered[i] && g.action === action);
+    const guy = guys.findIndex((g, i) => canCover(i) && g.action === action);
     if (guy === -1) {
         result.wrong.push(index);
         return;
@@ -94,12 +103,13 @@ function judgeOne(
     result.covered.push({ guy, action: index });
 }
 
-/** All-friend group of N: the first UP_NOD covers everyone, up to N are fine, more are wrong. */
+/** All-friend group of N: the first UP_NOD covers everyone not already wrong, up to N are fine, more are wrong. */
 function judgeTogether(
     action: NodAction,
     index: number,
     groupSize: number,
     upNodsSoFar: number,
+    canCover: (guy: number) => boolean,
     isCovered: boolean[],
     result: GroupJudgement,
 ): number {
@@ -108,7 +118,12 @@ function judgeTogether(
         return action === 'UP_NOD' ? upNodsSoFar + 1 : upNodsSoFar;
     }
     if (upNodsSoFar === 0) {
-        isCovered.forEach((_, guy) => {
+        const coverable = isCovered.map((_, guy) => guy).filter(canCover);
+        if (coverable.length === 0) {
+            result.wrong.push(index); // everyone is already wrong: no take-backs
+            return upNodsSoFar;
+        }
+        coverable.forEach((guy) => {
             isCovered[guy] = true;
             result.covered.push({ guy, action: index });
         });

@@ -1,13 +1,12 @@
 import type { GameObjects, Scene } from 'phaser';
 import { TROUSERS, type GuyIdentity, type GuyLook } from './guyLooks';
 
-const TEXT = { fontFamily: 'Arial Black, Arial' };
 const INK = 0x111111;
 const HEAD_RADIUS = 40;
 export const HEAD_Y = -262;
 
-/** Legs, shirt and arms (one waving, or raised to a phone), with any chest prop. Drawn at scale 1, feet at 0,0. */
-export function buildBody(scene: Scene, look: GuyLook, onPhone: boolean): GameObjects.GameObject[] {
+/** Legs, shirt and arms (one waving, or raised to the phone at his ear). Drawn at scale 1, feet at 0,0. */
+export function buildBody(scene: Scene, look: GuyLook, identity: GuyIdentity, onPhone: boolean): GameObjects.GameObject[] {
     const add = scene.add;
     const parts: GameObjects.GameObject[] = [
         add.rectangle(-20, -55, 30, 110, TROUSERS),
@@ -15,11 +14,22 @@ export function buildBody(scene: Scene, look: GuyLook, onPhone: boolean): GameOb
         add.rectangle(0, -165, 100, 120, look.shirt),
         add.rectangle(-62, -160, 22, 100, look.shirt),
     ];
-    if (onPhone || look.phone) parts.push(add.rectangle(58, -215, 22, 90, look.shirt).setOrigin(0.5, 1).setAngle(165));
+    if (onPhone || look.phone) parts.push(phoneArm(scene, look.shirt, identity.skin));
     else if (look.waves) parts.push(wavingArm(scene, look.shirt));
     else parts.push(add.rectangle(62, -160, 22, 100, look.shirt));
-    if (look.prop) parts.push(add.text(0, -170, look.prop, { fontSize: '52px' }).setOrigin(0.5));
     return parts;
+}
+
+/** Upper arm out to the elbow, forearm up to the ear, hand holding the phone (drawn on the head). */
+function phoneArm(scene: Scene, shirt: number, skin: number): GameObjects.Graphics {
+    const shoulder = { x: 52, y: -218 };
+    const elbow = { x: 98, y: -214 };
+    const hand = { x: 54, y: -262 };
+    const g = scene.add.graphics();
+    g.lineStyle(24, shirt).lineBetween(shoulder.x, shoulder.y, elbow.x, elbow.y).lineBetween(elbow.x, elbow.y, hand.x, hand.y);
+    g.fillStyle(shirt).fillCircle(shoulder.x, shoulder.y, 12).fillCircle(elbow.x, elbow.y, 12);
+    g.fillStyle(skin).fillCircle(hand.x, hand.y, 14);
+    return g;
 }
 
 function wavingArm(scene: Scene, shirt: number): GameObjects.Rectangle {
@@ -64,13 +74,4 @@ function glasses(scene: Scene): GameObjects.GameObject[] {
         add.circle(15, -6, 13).setStrokeStyle(3, INK),
         add.rectangle(0, -7, 6, 3, INK),
     ];
-}
-
-/** Big symbol floating above his head (the friend's !). */
-export function buildBadge(scene: Scene, look: GuyLook): GameObjects.Text | null {
-    if (!look.badge) return null;
-    return scene.add
-        .text(0, HEAD_Y - 95, look.badge.text, { ...TEXT, fontSize: '96px', color: look.badge.color })
-        .setOrigin(0.5)
-        .setStroke('#0f0f1a', 10);
 }

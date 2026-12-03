@@ -1,25 +1,34 @@
 import type { NodRuleId } from '../types';
 
+/** A cue shown in a bubble above his head: an emoji, or (with color) a bold symbol like the friend's !. */
+export interface CueIcon {
+    text: string;
+    color?: string;
+}
+
 /** Placeholder look for each rule, so the player can read who a guy is. Art, not rules. */
 export interface GuyLook {
     shirt: number;
-    /** Big symbol floating above his head. */
-    badge?: { text: string; color: string };
-    /** Emoji held on his chest. */
-    prop?: string;
+    /** His cue, in a bubble above his head. */
+    cue?: CueIcon;
     cap?: number;
     waves?: boolean;
-    /** Phone held at his ear (the phone_call cue; rush-hour guys get it on top of their own look). */
+    /**
+     * On a phone call: arm raised to his ear, phone in hand, and a phone bubble (rush-hour guys get it
+     * on top of their own look). His grey shirt is close to a stranger's on purpose: that's the trap.
+     */
     phone?: boolean;
 }
 
+const FRIEND_CUE: CueIcon = { text: '!', color: '#3ddc84' };
+
 export const GUY_LOOKS: Readonly<Record<NodRuleId, GuyLook>> = {
     stranger: { shirt: 0x8d8d99 },
-    friend: { shirt: 0x2a9d8f, badge: { text: '!', color: '#3ddc84' }, waves: true },
-    same_car: { shirt: 0xe76f51, prop: '🔑' },
-    boss: { shirt: 0x1d3557, cap: 0x1d3557, prop: '🛡️' },
+    friend: { shirt: 0x2a9d8f, cue: FRIEND_CUE, waves: true },
+    same_car: { shirt: 0xe76f51, cue: { text: '🔑' } },
+    boss: { shirt: 0x1d3557, cap: 0x1d3557, cue: { text: '🛡️' } },
     phone_call: { shirt: 0xa8a8b8, phone: true },
-    together: { shirt: 0x2a9d8f, badge: { text: '!', color: '#3ddc84' }, waves: true },
+    together: { shirt: 0x2a9d8f, cue: FRIEND_CUE, waves: true },
     second_pass: { shirt: 0x8d8d99 },
 };
 

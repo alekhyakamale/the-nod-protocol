@@ -28,6 +28,28 @@ describe('DecisionWindow', () => {
         expect(window.addNod('DOUBLE_NOD', 1300)).toEqual([{ kind: 'wrong', guy: 0, costsDrop: false, stray: false }]);
     });
 
+    it('no take-backs: a wrong guy stays wrong; a later right nod for him scores nothing and costs nothing', () => {
+        const window = new DecisionWindow([STRANGER], TIMES, SETTLE);
+        expect(window.addNod('UP_NOD', 1200)).toEqual([{ ...WRONG, guy: 0 }]);
+        expect(window.addNod('DOWN_NOD', 1300)).toEqual([{ kind: 'wrong', guy: 0, costsDrop: false, stray: false }]);
+        expect(window.tryFinish(2401, 0)).toEqual([]);
+    });
+
+    it('no take-backs: a later action covers another uncovered guy who needs it instead', () => {
+        const window = new DecisionWindow([STRANGER, STRANGER], TIMES, SETTLE);
+        expect(window.addNod('UP_NOD', 1200)).toEqual([{ ...WRONG, guy: 0 }]);
+        expect(window.addNod('DOWN_NOD', 1300)).toEqual([{ kind: 'correct', guy: 1 }]);
+        expect(window.addNod('DOWN_NOD', 1400)).toEqual([{ kind: 'wrong', guy: 0, costsDrop: false, stray: false }]);
+        expect(window.tryFinish(2401, 0)).toEqual([]);
+    });
+
+    it('no take-backs in an all-friend group: the one UP_NOD covers only the friends not already wrong', () => {
+        const window = new DecisionWindow([FRIEND, FRIEND], TIMES, SETTLE);
+        expect(window.addNod('DOWN_NOD', 1200)).toEqual([{ ...WRONG, guy: 0 }]);
+        expect(window.addNod('UP_NOD', 1300)).toEqual([{ kind: 'correct', guy: 1 }]);
+        expect(window.tryFinish(2401, 0)).toEqual([]);
+    });
+
     it('in a group, a wrong nod lands on an uncovered guy; the others are still missed', () => {
         const window = new DecisionWindow([STRANGER, FRIEND, STRANGER], TIMES, SETTLE);
         expect(window.addNod('DOUBLE_NOD', 1200)).toEqual([{ ...WRONG, guy: 0 }]);

@@ -17,7 +17,7 @@ export type NodRuleId =
     | 'second_pass';
 
 /** Tutorial gesture hint shown at the eye-contact moment. */
-export type HintKind = 'swipe_up' | 'swipe_down' | 'double_tap' | 'boss';
+export type HintKind = 'swipe_up' | 'swipe_down' | 'double_tap' | 'boss' | 'let_pass';
 
 /** Pace phase: walk (1-19), jog (20-39), run (40+). */
 export type Pace = 'walk' | 'jog' | 'run';
@@ -34,7 +34,7 @@ export interface NodRule {
     wrongCaption: string;
     /** Encounter number at which this rule starts appearing (its NEW RULE card shows then, if > 1). */
     unlocksAt: number;
-    /** Tutorial hint for his first appearances in a run. None for IGNORE rules. */
+    /** Tutorial hint for his first appearances in a run (IGNORE rules: 'let_pass'). */
     hint?: HintKind;
     /** A pro tip rather than a new rule: its card shows this text (the 'together' rule). */
     proTip?: string;

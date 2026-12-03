@@ -16,15 +16,31 @@ Tagline: Who leaked this to the ladies?
 - Oncoming guys also walk, jog or run toward you, matching the phase.
 
 ## Core loop
-- Each oncoming guy shows a visual cue (outfit, prop, icon) that tells
+- Each oncoming guy shows a visual cue (outfit, plus an icon) that tells
   you which rule applies to him.
+- Cue bubbles: every icon cue (the friend's green !, the car key, the
+  boss's shield, the phone) shows in a bubble above his head, sized so
+  it never draws smaller on screen than a readable minimum from 45% down
+  onward (further away it shrinks with him). A rush-hour guy on a call
+  shows two bubbles side by side: his own cue and the phone.
+- The phone guy also holds his arm raised to his ear, phone in hand. He
+  keeps a grey shirt close to a stranger's on purpose: looking like a
+  stranger is the trap.
 - The DECISION WINDOW opens as late as possible, between 60% and 45%
   down the screen, so the window closes at depth 1.5 (just before the
   group reaches the player). Act before it closes. Longer windows
   (bigger groups) and faster speeds open it higher up.
-- If even opening at 45% doesn't leave enough walking time for the full
-  window, that window is shortened to close at depth 1.5 (never below
-  0.4s). The debug overlay shows when a window was shortened.
+- A window is cut only when even opening at 45% doesn't leave enough
+  walking time for the full window: then it is shortened to what opening
+  at 45% allows (closing at depth 1.5, never below 0.4s). The debug
+  overlay marks such a window SHORTENED.
+- A window that opened late because it waited for its slot (speed rose
+  while its group was on the way) is not cut for that. It must still
+  close before the group reaches the player: by depth 1.3 at the latest
+  (again never below 0.4s).
+- Cuts smaller than one frame are ignored (not cut, not flagged). At a
+  steady speed a window can open a few frames late and close a hair
+  below depth 1.5.
 - The opening band is invisible in normal play (shown only in the debug
   overlay). The window is signalled by EYE CONTACT, on the guy himself:
   - his eyes snap to look at the player,
@@ -45,6 +61,10 @@ Tagline: Who leaked this to the ladies?
 - Wrong nod or missed window: lose 1 drop, combo resets.
 - Each guy costs at most 1 drop: a guy hit by a wrong action is not
   also counted as missed when the window closes.
+- No take-backs: once a guy is wrong, he stays wrong and keeps staring.
+  A later action can't cover him. It covers another uncovered guy who
+  needs that action; otherwise it shows as wrong, with no points and no
+  extra drop (it still resets the combo and the streak).
 - 2-drop cap: one encounter (a single guy or a whole group) costs at
   most 2 drops in total, however many wrong or missed guys it has, so
   a group can never take you from 3 drops to 0. A wrong or missed past
@@ -116,7 +136,9 @@ Boss input (setBossEnabled), separate from visibility:
 - The first 3 times each rule appears in a run, show a gesture hint: a
   big translucent arrow animating up or down, a double-tap pulse, or
   arrow-down then a pulse on the BOSS button. IGNORE rules (phone_call,
-  second_pass) have no hint. A group shows one hint per hinted guy.
+  second_pass) get a "let him pass" hint: a crossed-out nod icon. A
+  group shows one hint per hinted guy. A guy's hint follows the rule that
+  decides his action (a rush-hour friend on a call gets "let him pass").
 - During those tutorial encounters the BOSS button does a heartbeat
   pulse when a boss guy is on screen. After that it stays still, so the
   player has to read the cue.
@@ -125,13 +147,19 @@ Boss input (setBossEnabled), separate from visibility:
 ## Encounter rules (data lives in src/data/nodRules.ts)
 | id          | Who                           | Placeholder cue             | Correct    | Wrong-answer caption                | Unlocks at |
 | stranger    | Random guy                    | grey shirt                  | DOWN_NOD   | Bro, you don't know him.            | 1  |
-| friend      | Guy you know                  | waves, green ! above head   | UP_NOD     | He's your boy. Why so formal?       | 1  |
+| friend      | Guy you know                  | waves, green ! bubble above head | UP_NOD     | He's your boy. Why so formal?       | 1  |
 | same_car    | Guy with your car model       | car key icon matching yours | DOUBLE_NOD | Same model. That's family.          | 10 |
 | boss        | Security guard / delivery guy | uniform + cap               | BOSS_NOD   | Respect the boss.                   | 20 |
 | phone_call  | Guy on a phone call           | phone at ear                | IGNORE     | He's on a call, bro.                | 30 |
 | together    | Two friends walking together  | side by side, one ! above   | 1 to N UP_NODs | They're together. One nod.      | 35 |
 | second_pass | A guy you already nodded at   | same look as an earlier guy | IGNORE     | You already nodded. Now it's weird. | 40 |
-Generic missed caption: ...bro?
+Generic missed caption: ...bro? (several guys missed in one group: ...bros?)
+
+Captions: one caption per encounter. The first mistake decides it: if
+several guys are wrong, the first wrong guy's caption; if several are
+missed (and none was wrong), '...bros?' once. With no mistake,
+'Respect.' shows once. A mistake caption may replace that encounter's
+'Respect.'; nothing replaces a mistake caption.
 'together' is not a separate guy type: it is how any all-friend group
 of 2+ is judged, from the start (see Groups). Its row only sets the
 encounter of its pro-tip card and its caption.
@@ -150,7 +178,8 @@ encounter of its pro-tip card and its caption.
 - An action no uncovered guy needs is WRONG: lose 1 sweat drop, and the
   nearest guy stares (the first uncovered guy who hasn't cost a drop
   yet). A BOSS tap with no boss in the group ('strayBoss') is wrong the
-  same way.
+  same way, including the shoulder-bump if it lands on the centre guy.
+  A wrong guy stays wrong (no take-backs, see Lives).
 - Each guy still uncovered when the window closes is MISSED: lose 1
   sweat drop each.
 - IGNORE guys (phone_call, second_pass) need no action.
@@ -293,6 +322,8 @@ Rank titles:
 - A 'start at encounter N' control with touch buttons (- / + in steps
   of 5, and RESTART RUN). Runs start at N while the overlay is on, with
   that encounter's difficulty; rules unlocked before N need no card.
+  A run started past a pace threshold starts at that pace with no
+  phase banner.
 - Touches on its panel never count as nods.
 
 ## Not in v1

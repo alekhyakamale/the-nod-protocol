@@ -10,7 +10,8 @@ const ARROW = { fontFamily: 'Arial Black, Arial', fontSize: '180px', color: '#ff
 
 /**
  * Tutorial gesture hints, shown at the eye-contact moment: a big translucent arrow sliding up
- * or down, a double-tap pulse, or arrow-down then a pulse on the BOSS button.
+ * or down, a double-tap pulse, arrow-down then a pulse on the BOSS button, or (IGNORE rules)
+ * a crossed-out nod: let him pass.
  * A group shows one hint per hinted guy, side by side.
  */
 export class GestureHint {
@@ -25,6 +26,7 @@ export class GestureHint {
             if (kind === 'swipe_up') this.arrow(x, -1);
             else if (kind === 'swipe_down') this.arrow(x, 1);
             else if (kind === 'double_tap') this.doubleTap(x);
+            else if (kind === 'let_pass') this.letPass(x);
             else this.boss(x);
         });
     }
@@ -53,6 +55,19 @@ export class GestureHint {
         this.arrow(x, 1);
         this.pulse(BOSS_BUTTON_CENTRE.x, BOSS_BUTTON_CENTRE.y, 380, 1);
         this.pulse(BOSS_BUTTON_CENTRE.x, BOSS_BUTTON_CENTRE.y, 900, 1);
+    }
+
+    /** "Let him pass": a nod arrow, crossed out, that holds still and fades. */
+    private letPass(x: number): void {
+        const add = this.scene.add;
+        const parts = [
+            add.text(x, HINT_Y, '⬇', ARROW).setOrigin(0.5),
+            add.circle(x, HINT_Y, 105).setStrokeStyle(16, 0xef476f),
+            add.rectangle(x, HINT_Y, 16, 210, 0xef476f).setAngle(-45),
+            add.text(x, HINT_Y + 150, 'LET HIM PASS', { fontFamily: 'Arial Black, Arial', fontSize: '34px', color: '#ffffff' }).setOrigin(0.5),
+        ];
+        parts.forEach((part) => this.track(part).setAlpha(0));
+        this.scene.tweens.add({ targets: parts, alpha: { from: ALPHA + 0.2, to: 0 }, delay: 100, duration: 1100 });
     }
 
     private pulse(x: number, y: number, delay: number, repeat: number): void {

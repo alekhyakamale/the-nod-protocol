@@ -122,10 +122,10 @@ describe('EncounterSpawner', () => {
         expect(weightedIndex([1, 3], 0.999)).toBe(1);
     });
 
-    it('every rule has card text and IGNORE rules have no tutorial hint', () => {
+    it('every rule has card text and IGNORE rules hint "let him pass"', () => {
         NOD_RULES.forEach((rule) => {
             expect(rule.gesture.length).toBeGreaterThan(0);
-            if (rule.correct === 'IGNORE') expect(rule.hint).toBeUndefined();
+            if (rule.correct === 'IGNORE') expect(rule.hint).toBe('let_pass');
         });
     });
 });

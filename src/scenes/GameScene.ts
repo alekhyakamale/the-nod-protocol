@@ -3,12 +3,13 @@ import { DebugOverlay } from '../debug/DebugOverlay';
 import { debugState } from '../debug/debugSettings';
 import { GAME_CONFIG } from '../data/gameConfig';
 import { NodInput } from '../input/nodInput';
-import { showFeedback, type FeedbackKind } from '../objects/feedback';
+import { CaptionPopups, showFeedback } from '../objects/feedback';
 import type { Guy } from '../objects/Guy';
 import { Hud } from '../objects/Hud';
 import { Player } from '../objects/Player';
 import type { WindowOutcome } from '../systems/decisionWindow';
 import { difficultyAt } from '../systems/difficulty';
+import type { PickedCaption } from '../systems/encounterCaption';
 import { EncounterDirector } from '../systems/encounterDirector';
 import { LivesSystem } from '../systems/livesSystem';
 import { ScoreSystem } from '../systems/scoreSystem';
@@ -36,6 +37,7 @@ export class GameScene extends Scene {
     private lives!: LivesSystem;
     private score!: ScoreSystem;
     private debug!: DebugOverlay;
+    private captions!: CaptionPopups;
     private over = false;
 
     constructor() {
@@ -46,6 +48,7 @@ export class GameScene extends Scene {
         this.over = false;
         this.lives = new LivesSystem();
         this.score = new ScoreSystem();
+        this.captions = new CaptionPopups();
         this.scroller = new WorldScroller(this);
         this.player = new Player(this);
         this.hud = new Hud(this);
@@ -70,7 +73,8 @@ export class GameScene extends Scene {
 
     private directorEvents(): ConstructorParameters<typeof EncounterDirector>[2] {
         return {
-            outcome: (outcome, guy, caption, encounter) => this.applyOutcome(outcome, guy, caption, encounter),
+            caption: (caption, guy, encounter) => this.showCaption(caption, guy, encounter),
+            outcome: (outcome, guy, encounter) => this.applyOutcome(outcome, guy, encounter),
             spawned: (group, guys) => this.progress.onSpawned(group, guys),
             windowOpened: (guys) => this.progress.onWindowOpened(guys),
             windowClosed: (guys) => this.progress.onWindowClosed(guys),
@@ -100,41 +104,40 @@ export class GameScene extends Scene {
         this.director.handleNod(action, startedAt);
     }
 
-    private applyOutcome(outcome: WindowOutcome, guy: Guy | null, caption: string, encounter: number): void {
+    private applyOutcome(outcome: WindowOutcome, guy: Guy | null, encounter: number): void {
         if (this.over) return;
-        if (outcome.kind === 'correct') this.scoreCorrect(guy, caption);
-        else this.penalize(outcome, guy, caption, encounter);
+        if (outcome.kind === 'correct') this.scoreCorrect(guy);
+        else this.penalize(outcome, guy, encounter);
         this.refreshHud();
     }
 
-    private scoreCorrect(guy: Guy | null, caption: string): void {
+    private scoreCorrect(guy: Guy | null): void {
         this.score.addCorrect();
         this.lives.recordCorrect();
         guy?.nodBack();
-        this.popup(guy, caption, 'correct');
         this.hud.pulseCombo();
     }
 
     /** Wrong or missed: combo and streak reset; a drop is lost unless the guy or the encounter is capped. */
-    private penalize(outcome: WindowOutcome, guy: Guy | null, caption: string, encounter: number): void {
-        const kind: FeedbackKind = outcome.kind === 'wrong' ? 'wrong' : 'missed';
+    private penalize(outcome: WindowOutcome, guy: Guy | null, encounter: number): void {
         this.score.breakCombo();
         if (outcome.kind === 'wrong' && !outcome.costsDrop) this.lives.breakStreak();
         else this.lives.loseOne(encounter);
-        guy?.stare(kind === 'wrong');
-        this.popup(guy, caption, kind);
-        if (this.lives.isDead) this.endRun(caption);
+        guy?.stare(outcome.kind === 'wrong');
+        if (this.lives.isDead) this.endRun(this.captions.lastMistake);
+    }
+
+    /** The encounter's one caption; a mistake caption replaces its 'Respect.'. */
+    private showCaption(caption: PickedCaption, guy: Guy | null, encounter: number): void {
+        if (this.over) return;
+        const at = guy?.headTop() ?? FALLBACK_POPUP;
+        this.captions.show(encounter, caption, () => showFeedback(this, at.x, at.y - 40, caption.text, caption.kind));
     }
 
     /** A centre guy hit by a wrong nod shoulder-bumps the player on his way past. */
     private shoulderBump(guy: Guy): void {
         this.cameras.main.shake(140, 0.006);
         this.player.stagger(guy.laneX < 0 ? 1 : -1);
-    }
-
-    private popup(guy: Guy | null, text: string, kind: FeedbackKind): void {
-        const at = guy?.headTop() ?? FALLBACK_POPUP;
-        showFeedback(this, at.x, at.y - 40, text, kind);
     }
 
     private refreshHud(): void {

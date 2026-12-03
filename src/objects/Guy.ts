@@ -3,11 +3,14 @@ import { GAME_CONFIG } from '../data/gameConfig';
 import type { SpawnedGuy } from '../systems/encounterSpawner';
 import { laneAt, type PassPlan } from '../systems/passing';
 import type { NodRule, Pace } from '../types';
-import { buildBadge, buildBody, buildHead, HEAD_Y } from './guyBody';
+import { BUBBLE_HEIGHT, bubbleScaleFor, buildCueBubbles, cuesFor } from './cueBubbles';
+import { buildBody, buildHead, HEAD_Y } from './guyBody';
 import { GuyFace } from './guyFace';
 import { GUY_LOOKS, type GuyAppearance } from './guyLooks';
 
 const RING_COLOR = 0xffe08a;
+/** Tip of the cue bubbles' tails: just above his hair or cap. */
+const BUBBLES_Y = HEAD_Y - 62;
 /** Bob period (ms) and height per pace: guys walk, jog or run toward you, matching the phase. */
 const BOB: Readonly<Record<Pace, { period: number; height: number }>> = {
     walk: { period: 160, height: 8 },
@@ -35,6 +38,8 @@ export class Guy {
     private readonly head: GameObjects.Container;
     private readonly face: GuyFace;
     private readonly ring: GameObjects.Ellipse;
+    /** His cues in bubbles above his head, kept readable when he is small. */
+    private readonly bubbles: GameObjects.Container | null;
     private readonly turn = { scaleX: 1 };
     private passing: Passing | null = null;
     private stopped = false;
@@ -56,8 +61,9 @@ export class Guy {
         this.face = new GuyFace(scene, Math.sign(-spawned.laneX));
         this.head = buildHead(scene, look, identity, onPhone, this.face.parts);
         this.ring = scene.add.ellipse(0, 0, 190, 54, RING_COLOR, 0.3).setStrokeStyle(5, RING_COLOR, 0.85).setVisible(false);
-        const badge = buildBadge(scene, look);
-        this.container = scene.add.container(0, 0, [this.ring, ...buildBody(scene, look, onPhone), this.head, ...(badge ? [badge] : [])]);
+        this.bubbles = buildCueBubbles(scene, cuesFor(look, onPhone), BUBBLES_Y);
+        const body = buildBody(scene, look, identity, onPhone);
+        this.container = scene.add.container(0, 0, [this.ring, ...body, this.head, ...(this.bubbles ? [this.bubbles] : [])]);
     }
 
     /** False once he has stopped to stare: then only the sidewalk carries him. */
@@ -85,6 +91,7 @@ export class Guy {
         const bob = BOB[pace];
         const lift = this.stopped ? 0 : Math.abs(Math.sin(this.scene.time.now / bob.period)) * -bob.height * scale;
         this.container.setPosition(x, y + lift).setScale(scale * this.turn.scaleX, scale).setDepth(depth).setAlpha(alpha);
+        this.bubbles?.setScale(bubbleScaleFor(scale));
     }
 
     /** Moves his lane while parting; called by the scroller before placing him. */
@@ -98,10 +105,11 @@ export class Guy {
         if (plan.sidestep) this.scene.tweens.add({ targets: this.turn, scaleX: 0.72, duration: 160, yoyo: true, hold: 260 });
     }
 
-    /** Top of his head in screen space, for popups and the timer bar. */
+    /** Top of his head (or of his cue bubbles) in screen space, for popups and the timer bar. */
     headTop(): { x: number; y: number } {
         const c = this.container;
-        return { x: c.x, y: c.y + (HEAD_Y - 90) * c.scaleY };
+        const top = this.bubbles ? BUBBLES_Y - BUBBLE_HEIGHT * this.bubbles.scaleY : HEAD_Y - 60;
+        return { x: c.x, y: c.y + top * c.scaleY };
     }
 
     /** His decision window opened: eyes snap to the player and the ring appears. */

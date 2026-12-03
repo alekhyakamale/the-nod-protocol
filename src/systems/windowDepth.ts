@@ -28,9 +28,17 @@ export interface FittedWindow {
     shortened: boolean;
 }
 
-/** A window opening with the group at depth z: cut it if it would run past closeZ. */
-export function fitWindow(windowSeconds: number, z: number, worldSpeed: number): FittedWindow {
-    const available = (z - WINDOW.closeZ) / approachSpeed(worldSpeed);
-    if (windowSeconds <= available + 1e-6) return { seconds: windowSeconds, shortened: false };
-    return { seconds: Math.max(WINDOW.minSeconds, available), shortened: true };
+/**
+ * A window opening now, with the group at depth z. It is cut only when opening at 45% down
+ * leaves too little walk before closeZ. A window that opened late (it waited for its slot) is
+ * not cut for that, but must still close by lastCloseZ, before the group reaches the player.
+ * Cuts smaller than toleranceSeconds (one frame) are ignored.
+ */
+export function fitWindow(windowSeconds: number, z: number, worldSpeed: number, toleranceSeconds = 0): FittedWindow {
+    const speed = approachSpeed(worldSpeed);
+    const fromEarliest = (EARLIEST_OPEN_Z - WINDOW.closeZ) / speed;
+    const beforePlayer = (z - WINDOW.lastCloseZ) / speed;
+    const limit = Math.min(fromEarliest, beforePlayer);
+    if (windowSeconds <= limit + toleranceSeconds + 1e-6) return { seconds: windowSeconds, shortened: false };
+    return { seconds: Math.max(WINDOW.minSeconds, limit), shortened: true };
 }

@@ -45,6 +45,8 @@ export const GAME_CONFIG = {
         earliestOpenY: 576,
         /** Every window closes by this depth, just before the group reaches the player. */
         closeZ: 1.5,
+        /** A window that opened late (it waited for its slot) still closes by this depth, so the group can part. */
+        lastCloseZ: 1.3,
         /** A shortened window is never shorter than this. */
         minSeconds: 0.4,
     },
