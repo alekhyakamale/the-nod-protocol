@@ -1,10 +1,14 @@
 import type { NodAction } from '../types';
 import { judgeGroup, type GroupJudgement, type GuyRequirement, type TimedAction, type WindowTimes } from './judge';
 
-/** What happened to one guy (or one action) in a window. guy is an index into the group. */
+/**
+ * What happened to one guy (or one action) in a window. guy is an index into the group.
+ * A wrong outcome with costsDrop false is a wrong action after every guy has already cost a drop
+ * (each guy costs at most 1): it still breaks the combo. stray marks a BOSS tap with no boss guy.
+ */
 export type WindowOutcome =
     | { kind: 'correct'; guy: number }
-    | { kind: 'wrong'; guy: number }
+    | { kind: 'wrong'; guy: number; costsDrop: boolean; stray: boolean }
     | { kind: 'missed'; guy: number };
 
 /**
@@ -13,8 +17,11 @@ export type WindowOutcome =
  */
 export class DecisionWindow {
     private readonly actions: TimedAction[] = [];
+    /** Guys who have already cost a drop (wrong or missed): each guy costs at most 1. */
+    private readonly penalized = new Set<number>();
     private coveredSeen = 0;
     private wrongSeen = 0;
+    private strays = 0;
     private done = false;
 
     constructor(
@@ -25,6 +32,16 @@ export class DecisionWindow {
 
     get finished(): boolean {
         return this.done;
+    }
+
+    /** True if a nod (or tap) that started at this time belongs to this window. */
+    contains(startedAt: number): boolean {
+        return startedAt >= this.times.opensAt && startedAt <= this.times.closesAt;
+    }
+
+    /** True while the window is open (not counting the settle time after it closes). */
+    isOpenAt(now: number): boolean {
+        return now >= this.times.opensAt && now <= this.times.closesAt;
     }
 
     /** 1 when the window opens, 0 when it closes. */
@@ -38,18 +55,24 @@ export class DecisionWindow {
         if (this.done) return [];
         this.actions.push({ action, startedAt });
         const result = this.judge();
-        const outcomes: WindowOutcome[] = [
-            ...result.covered.slice(this.coveredSeen).map((c) => ({ kind: 'correct' as const, guy: c.guy })),
-            ...result.wrong.slice(this.wrongSeen).map(() => ({ kind: 'wrong' as const, guy: this.nearestGuy(result) })),
-        ];
+        const covered = result.covered.slice(this.coveredSeen).map((c) => ({ kind: 'correct' as const, guy: c.guy }));
+        const wrong = result.wrong.slice(this.wrongSeen).map(() => this.wrongOutcome(result, false));
         this.coveredSeen = result.covered.length;
         this.wrongSeen = result.wrong.length;
-        return outcomes;
+        return [...covered, ...wrong];
+    }
+
+    /** A BOSS tap while boss input is off ('strayBoss'): always a wrong action. */
+    addStray(at: number): WindowOutcome[] {
+        if (this.done || !this.contains(at)) return [];
+        this.strays += 1;
+        return [this.wrongOutcome(this.judge(), true)];
     }
 
     /**
      * Once the window has closed and no nod that started inside it is still resolving
      * (or settleMaxMs has passed), finish: IGNORE guys let pass are correct, the rest are missed.
+     * A guy who already cost a drop through a wrong action is not missed as well.
      */
     tryFinish(now: number, pendingStarts: number): WindowOutcome[] | null {
         if (this.done || now <= this.times.closesAt) return null;
@@ -57,9 +80,10 @@ export class DecisionWindow {
         if (settling) return null;
         this.done = true;
         const result = this.judge();
+        const passed = this.strays > 0 ? [] : result.passed;
         return [
-            ...result.passed.map((guy) => ({ kind: 'correct' as const, guy })),
-            ...result.uncovered.map((guy) => ({ kind: 'missed' as const, guy })),
+            ...passed.map((guy) => ({ kind: 'correct' as const, guy })),
+            ...result.uncovered.filter((guy) => !this.penalized.has(guy)).map((guy) => ({ kind: 'missed' as const, guy })),
         ];
     }
 
@@ -67,8 +91,15 @@ export class DecisionWindow {
         return judgeGroup(this.guys, this.actions, this.times);
     }
 
-    /** The guy who stares at a wrong nod: the first still uncovered, else the front guy. */
-    private nearestGuy(result: GroupJudgement): number {
-        return result.uncovered[0] ?? 0;
+    /**
+     * The guy who takes a wrong action and stares: the first uncovered guy who hasn't cost a drop yet,
+     * else any guy who hasn't, else (everyone has) the front guy, for free.
+     */
+    private wrongOutcome(result: GroupJudgement, stray: boolean): WindowOutcome {
+        const fresh = (guy: number): boolean => !this.penalized.has(guy);
+        const guy = result.uncovered.find(fresh) ?? this.guys.findIndex((_, i) => fresh(i));
+        if (guy === -1) return { kind: 'wrong', guy: 0, costsDrop: false, stray };
+        this.penalized.add(guy);
+        return { kind: 'wrong', guy, costsDrop: true, stray };
     }
 }

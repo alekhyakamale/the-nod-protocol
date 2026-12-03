@@ -1,5 +1,3 @@
-import type { NodRuleId } from '../types';
-
 /**
  * Every gameplay number in one place. Times are seconds unless named Ms.
  * World units: the player stands at depth z = 1; larger z is further away.
@@ -10,18 +8,20 @@ export const GAME_CONFIG = {
         max: 3,
         /** Correct reads in a row that win back one sweat drop. */
         regainStreak: 10,
+        /** One encounter (a single guy or a whole group) costs at most this many drops. */
+        maxDropsPerEncounter: 2,
     },
     score: {
         pointsPerCorrect: 100,
         maxCombo: 5,
     },
     world: {
-        /** The ONE speed multiplier that drives all scrolling (1.0x at the start). */
-        worldSpeed: 1.0,
         /** How fast the sidewalk scrolls toward the camera at 1.0x, in world units per second. */
         scrollUnitsPerSecond: 0.4,
         /** Oncoming guys also walk toward you, on top of the scroll (also scaled by worldSpeed). */
         guyWalkUnitsPerSecond: 0.2,
+        /** worldSpeed eases to a new difficulty level over this long. */
+        speedEaseSeconds: 1,
     },
     view: {
         horizonY: 360,
@@ -29,28 +29,79 @@ export const GAME_CONFIG = {
         playerGroundY: 1180,
         /** Horizontal pixels per world unit at z = 1. */
         pixelsPerUnitX: 400,
-        /** Eye-contact zone: about 60% down the screen. */
-        eyeZoneY: 768,
-        eyeZoneHeight: 60,
         /** Nothing is drawn nearer than this depth. */
         nearZ: 0.6,
         /** Where guys appear and where the side scenery recycles to. */
         farZ: 6,
         sidewalkHalfWidth: 0.7,
-        /** Guys walk this far left of centre, so they pass beside the player. */
-        guyLaneX: -0.42,
     },
     window: {
-        base: 1.4,
         extraPerAction: 0.3,
         /** Longest wait for a nod whose nodStart was inside the window to resolve (ms). */
         settleMaxMs: 500,
+        /** A window opens as late as possible, but never below this screen y (60% down)... */
+        latestOpenY: 768,
+        /** ...and never above this one (45% down), so cues stay readable. */
+        earliestOpenY: 576,
+        /** Every window closes by this depth, just before the group reaches the player. */
+        closeZ: 1.5,
+        /** A shortened window is never shorter than this. */
+        minSeconds: 0.4,
+    },
+    /** The ramp: every levelEvery encounters, each lever steps once, never past its limit. */
+    difficulty: {
+        levelEvery: 10,
+        worldSpeed: { start: 1.0, step: 0.1, limit: 2.5 },
+        baseWindow: { start: 1.4, step: -0.1, limit: 0.6 },
+        gap: { start: 1.0, step: -0.1, limit: 0.3 },
+        /** [from encounter, pace] */
+        paces: [
+            [1, 'walk'],
+            [20, 'jog'],
+            [40, 'run'],
+        ] as const,
+        /** [from encounter, maxGroupSize]. 4+ is possible later. */
+        groupSizes: [
+            [1, 1],
+            [25, 2],
+            [45, 3],
+        ] as const,
     },
     spawn: {
-        gapBeforeNext: 1.0,
-        maxGroupSize: 1,
-        /** Prompt 4 only uses these rules; Prompt 5 removes this filter. */
-        activeRuleIds: ['stranger', 'friend'] as readonly NodRuleId[],
+        /** Relative odds of a group of 1, 2, 3 (cut to maxGroupSize). */
+        groupSizeWeights: [3, 2, 1],
+        /** World units between guys walking side by side. */
+        groupSpreadX: 0.32,
+        /** A newly unlocked rule is this many times as likely for its first encounters. */
+        unlockBoostWeight: 3,
+        unlockBoostEncounters: 5,
+        /** After the pro-tip card, a group of 2+ is all friends this often. */
+        allFriendBoostChance: 0.5,
+        /** second_pass copies one of this many most recent guys you nodded at. */
+        secondPassMemory: 5,
+        staggeredFrom: 25,
+        staggeredChance: 0.25,
+        /** Gap between a staggered pair's windows. */
+        staggeredGap: 0.3,
+        rushHourFrom: 50,
+        /** Share of guys in rush hour who are on a call on top of their own rule. */
+        rushHourPhoneChance: 0.2,
+    },
+    passing: {
+        /** Outer guys drift out to this lane. */
+        outerLaneX: 0.66,
+        /** A centre guy sidesteps to this lane: clear of the player, inside the outer guys. */
+        sidestepLaneX: 0.36,
+        /** A shoulder-bumping guy only moves this far off centre, so shoulders meet. */
+        bumpLaneX: 0.2,
+        /** Parting is complete by this depth. */
+        doneByZ: 1.12,
+        /** Depth at which a bumping guy hits the player's shoulder. */
+        bumpAtZ: 1.08,
+    },
+    tutorial: {
+        /** Hints show on each rule's first this-many appearances in a run. */
+        hintedAppearances: 3,
     },
     feedback: {
         correctCaption: 'Respect.',

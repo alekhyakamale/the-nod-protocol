@@ -2,6 +2,8 @@ import type { GameObjects, Scene } from 'phaser';
 import { GAME_CONFIG } from '../data/gameConfig';
 import type { Guy } from '../objects/Guy';
 import { GAME_HEIGHT, GAME_WIDTH } from '../scenes/sceneKeys';
+import type { Pace } from '../types';
+import { depthForZ } from './passing';
 import { project } from './projection';
 
 const VIEW = GAME_CONFIG.view;
@@ -10,7 +12,6 @@ const SCENERY_FAR_Z = 14;
 const PAVING_EVERY = 0.5;
 const BUILDING = { x: 0.95, period: 1.8, length: 1.4, colors: [0x2e2e4a, 0x3b3355, 0x283a4a, 0x40304a] };
 const LAMP = { x: 0.8, every: 2.2, height: 1.15 };
-const GUY_DEPTH_BASE = 100;
 
 type Graphics = GameObjects.Graphics;
 
@@ -25,7 +26,11 @@ function noise(i: number): number {
  * ONE value, worldSpeed, drives all of it; everything is projected toward one vanishing point.
  */
 export class WorldScroller {
-    worldSpeed: number = WORLD.worldSpeed;
+    worldSpeed = 1;
+    /** Guys' walk cycle (the pace phase). Their speed comes from worldSpeed alone. */
+    pace: Pace = 'walk';
+    private targetSpeed = 1;
+    private easeRate = 0;
     private distance = 0;
     private readonly scenery: Graphics;
     private readonly guys = new Set<Guy>();
@@ -40,8 +45,21 @@ export class WorldScroller {
         this.placeGuy(guy);
     }
 
+    /** Ease worldSpeed to a new level over speedEaseSeconds (or jump there at once). */
+    setTargetSpeed(speed: number, immediate = false): void {
+        this.targetSpeed = speed;
+        this.easeRate = Math.abs(speed - this.worldSpeed) / WORLD.speedEaseSeconds;
+        if (immediate) this.worldSpeed = speed;
+    }
+
+    /** Freeze everything (game over). */
+    halt(): void {
+        this.setTargetSpeed(0, true);
+    }
+
     /** Moves the world. Returns guys that went behind the camera; the caller destroys them. */
     update(deltaSeconds: number): Guy[] {
+        this.easeSpeed(deltaSeconds);
         const step = deltaSeconds * this.worldSpeed;
         this.distance += step * WORLD.scrollUnitsPerSecond;
         this.drawScenery();
@@ -63,10 +81,18 @@ export class WorldScroller {
         return passed;
     }
 
+    /** Linear ease toward targetSpeed, reaching it speedEaseSeconds after it was set. */
+    private easeSpeed(deltaSeconds: number): void {
+        const diff = this.targetSpeed - this.worldSpeed;
+        this.worldSpeed += Math.sign(diff) * Math.min(Math.abs(diff), this.easeRate * deltaSeconds);
+    }
+
+    /** Depth-sorted by distance: guys nearer than the player (z < 1) draw in front of him. */
     private placeGuy(guy: Guy): void {
+        guy.updateLane();
         const point = project(guy.laneX, guy.z);
         const fadeIn = Math.min(1, Math.max(0, (VIEW.farZ - guy.z) / 0.8));
-        guy.place(point.x, point.y, point.scale, GUY_DEPTH_BASE + (VIEW.farZ - guy.z) * 100, fadeIn);
+        guy.place(point.x, point.y, point.scale, depthForZ(guy.z), fadeIn, this.pace);
     }
 
     private drawScenery(): void {

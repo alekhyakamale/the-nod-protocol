@@ -1,20 +1,22 @@
 import { Scene } from 'phaser';
-import { GAME_CONFIG } from '../data/gameConfig';
-import { MISSED_CAPTION } from '../data/nodRules';
 import { DebugOverlay } from '../debug/DebugOverlay';
 import { debugState } from '../debug/debugSettings';
+import { GAME_CONFIG } from '../data/gameConfig';
 import { NodInput } from '../input/nodInput';
 import { showFeedback, type FeedbackKind } from '../objects/feedback';
 import type { Guy } from '../objects/Guy';
 import { Hud } from '../objects/Hud';
 import { Player } from '../objects/Player';
 import type { WindowOutcome } from '../systems/decisionWindow';
+import { difficultyAt } from '../systems/difficulty';
 import { EncounterDirector } from '../systems/encounterDirector';
 import { LivesSystem } from '../systems/livesSystem';
 import { ScoreSystem } from '../systems/scoreSystem';
+import { availableRules } from '../systems/unlocks';
 import { WorldScroller } from '../systems/worldScroller';
-import type { NodAction, NodDirection, NodRule } from '../types';
+import type { NodAction, NodDirection } from '../types';
 import type { GameOverData } from './GameOverScene';
+import { RunProgress } from './runProgress';
 import { GAME_WIDTH, SceneKeys } from './sceneKeys';
 
 /** Longest frame step we simulate, so a backgrounded tab doesn't teleport the guys. */
@@ -22,13 +24,13 @@ const MAX_STEP_SECONDS = 0.1;
 const FALLBACK_POPUP = { x: GAME_WIDTH / 2, y: 640 };
 
 /**
- * The sidewalk runner. Wires input, the world, encounters, lives, score and the HUD together;
- * the rules themselves live in the systems and in nodRules.ts.
- * Boss input stays off (NodInput's default) and the BOSS button hidden until the boss rule unlocks.
+ * The sidewalk runner. Wires input, the world, encounters, progression, lives, score and the HUD
+ * together; the rules themselves live in the systems and in nodRules.ts.
  */
 export class GameScene extends Scene {
     private scroller!: WorldScroller;
     private director!: EncounterDirector;
+    private progress!: RunProgress;
     private player!: Player;
     private hud!: Hud;
     private lives!: LivesSystem;
@@ -48,59 +50,86 @@ export class GameScene extends Scene {
         this.player = new Player(this);
         this.hud = new Hud(this);
         const firstEncounter = debugState.enabled ? debugState.startEncounter : 1;
-        this.director = new EncounterDirector(this, this.scroller, (o, rule, guy) => this.applyOutcome(o, rule, guy), firstEncounter);
         this.debug = new DebugOverlay(this, () => this.scene.restart());
-        this.listenForNods().ignorePointersIn(this.debug);
+        const input = this.listenForNods();
+        this.progress = new RunProgress(this, this.scroller, this.player, input, firstEncounter);
+        input.ignorePointersIn(this.debug);
+        input.ignorePointersIn(this.progress.card);
+        this.director = new EncounterDirector(this, this.scroller, this.directorEvents(), firstEncounter);
         this.refreshHud();
     }
 
     update(_time: number, deltaMs: number): void {
+        if (this.director.isPaused) return; // a NEW RULE card is up: the world and the game clock wait
         const step = Math.min(deltaMs / 1000, MAX_STEP_SECONDS);
         this.director.removePassed(this.scroller.update(step));
         this.director.update(step, performance.now());
-        this.debug.update(this.director.encounterCount);
+        this.progress.syncBoss(this.director.bossWaiting);
+        this.updateDebug();
+    }
+
+    private directorEvents(): ConstructorParameters<typeof EncounterDirector>[2] {
+        return {
+            outcome: (outcome, guy, caption, encounter) => this.applyOutcome(outcome, guy, caption, encounter),
+            spawned: (group, guys) => this.progress.onSpawned(group, guys),
+            windowOpened: (guys) => this.progress.onWindowOpened(guys),
+            windowClosed: (guys) => this.progress.onWindowClosed(guys),
+            cardsDue: (cards, resume) => this.progress.showCards(cards, resume),
+            bump: (guy) => this.shoulderBump(guy),
+        };
     }
 
     private listenForNods(): NodInput {
         const input = new NodInput(this);
         input.onNodStart((direction) => this.handleNodStart(direction));
         input.onNod((action, startedAt) => this.handleNod(action, startedAt));
+        input.onStrayBoss((time) => this.director.handleStrayBoss(time));
         return input;
     }
 
     /** The nod animation starts at once; judging waits for the resolved action. */
     private handleNodStart(direction: NodDirection): void {
+        if (this.director.isPaused) return;
         this.player.playNodStart(direction);
         this.director.handleNodStart();
     }
 
     private handleNod(action: NodAction, startedAt: number): void {
+        if (this.director.isPaused) return;
         if (action === 'DOUBLE_NOD') this.player.playDoubleNod();
         this.director.handleNod(action, startedAt);
     }
 
-    private applyOutcome(outcome: WindowOutcome, rule: NodRule, guy: Guy | null): void {
+    private applyOutcome(outcome: WindowOutcome, guy: Guy | null, caption: string, encounter: number): void {
         if (this.over) return;
-        if (outcome.kind === 'correct') this.scoreCorrect(guy);
-        else if (outcome.kind === 'wrong') this.loseDrop(rule.wrongCaption, 'wrong', guy);
-        else this.loseDrop(MISSED_CAPTION, 'missed', guy);
+        if (outcome.kind === 'correct') this.scoreCorrect(guy, caption);
+        else this.penalize(outcome, guy, caption, encounter);
         this.refreshHud();
     }
 
-    private scoreCorrect(guy: Guy | null): void {
+    private scoreCorrect(guy: Guy | null, caption: string): void {
         this.score.addCorrect();
         this.lives.recordCorrect();
         guy?.nodBack();
-        this.popup(guy, GAME_CONFIG.feedback.correctCaption, 'correct');
+        this.popup(guy, caption, 'correct');
         this.hud.pulseCombo();
     }
 
-    private loseDrop(caption: string, kind: FeedbackKind, guy: Guy | null): void {
+    /** Wrong or missed: combo and streak reset; a drop is lost unless the guy or the encounter is capped. */
+    private penalize(outcome: WindowOutcome, guy: Guy | null, caption: string, encounter: number): void {
+        const kind: FeedbackKind = outcome.kind === 'wrong' ? 'wrong' : 'missed';
         this.score.breakCombo();
-        this.lives.loseOne();
+        if (outcome.kind === 'wrong' && !outcome.costsDrop) this.lives.breakStreak();
+        else this.lives.loseOne(encounter);
         guy?.stare(kind === 'wrong');
         this.popup(guy, caption, kind);
         if (this.lives.isDead) this.endRun(caption);
+    }
+
+    /** A centre guy hit by a wrong nod shoulder-bumps the player on his way past. */
+    private shoulderBump(guy: Guy): void {
+        this.cameras.main.shake(140, 0.006);
+        this.player.stagger(guy.laneX < 0 ? 1 : -1);
     }
 
     private popup(guy: Guy | null, text: string, kind: FeedbackKind): void {
@@ -112,11 +141,23 @@ export class GameScene extends Scene {
         this.hud.update(this.score.score, this.score.combo, this.lives.lives);
     }
 
+    private updateDebug(): void {
+        const info = this.director.debugInfo;
+        this.debug.update({
+            ...info,
+            pace: this.progress.currentPace,
+            worldSpeed: this.scroller.worldSpeed,
+            maxGroupSize: difficultyAt(Math.max(1, info.encounter)).maxGroupSize,
+            bossWaiting: this.progress.bossWaiting,
+            unlocked: availableRules(Math.max(1, info.encounter)).map((rule) => rule.id),
+        });
+    }
+
     /** Freeze on the guy who ended it, then show the game over screen. */
     private endRun(caption: string): void {
         this.over = true;
         this.director.stop();
-        this.scroller.worldSpeed = 0;
+        this.scroller.halt();
         this.player.stopWalking();
         const data: GameOverData = { score: this.score.score, caption };
         this.time.delayedCall(GAME_CONFIG.feedback.gameOverDelayMs, () => this.scene.start(SceneKeys.GameOver, data));

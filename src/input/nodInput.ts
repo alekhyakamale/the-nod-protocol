@@ -82,6 +82,14 @@ export class NodInput {
         this.bossButton.setVisible(visible);
     }
 
+    setBossHeartbeat(on: boolean): void {
+        this.bossButton.setHeartbeat(on);
+    }
+
+    isBossEnabled(): boolean {
+        return this.tracker.isBossEnabled();
+    }
+
     /** A touch that starts in this area (e.g. the debug panel) is never a swipe or tap. */
     ignorePointersIn(area: PointerArea): void {
         this.ignoredAreas.push(area);

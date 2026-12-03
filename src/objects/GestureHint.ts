@@ -1,0 +1,79 @@
+import type { GameObjects, Scene } from 'phaser';
+import { BOSS_BUTTON_CENTRE } from '../input/bossButton';
+import { GAME_WIDTH } from '../scenes/sceneKeys';
+import type { HintKind } from '../types';
+
+const DEPTH = 8600;
+const HINT_Y = 940;
+const ALPHA = 0.5;
+const ARROW = { fontFamily: 'Arial Black, Arial', fontSize: '180px', color: '#ffffff' };
+
+/**
+ * Tutorial gesture hints, shown at the eye-contact moment: a big translucent arrow sliding up
+ * or down, a double-tap pulse, or arrow-down then a pulse on the BOSS button.
+ * A group shows one hint per hinted guy, side by side.
+ */
+export class GestureHint {
+    private parts: GameObjects.GameObject[] = [];
+
+    constructor(private readonly scene: Scene) {}
+
+    show(kinds: readonly HintKind[]): void {
+        this.clear();
+        kinds.forEach((kind, i) => {
+            const x = GAME_WIDTH / 2 + (i - (kinds.length - 1) / 2) * 200;
+            if (kind === 'swipe_up') this.arrow(x, -1);
+            else if (kind === 'swipe_down') this.arrow(x, 1);
+            else if (kind === 'double_tap') this.doubleTap(x);
+            else this.boss(x);
+        });
+    }
+
+    /** Remove any hint still showing (its window closed). */
+    clear(): void {
+        this.parts.forEach((part) => {
+            this.scene.tweens.killTweensOf(part);
+            part.destroy();
+        });
+        this.parts = [];
+    }
+
+    /** direction -1 slides up, 1 slides down; twice. */
+    private arrow(x: number, direction: number, delay = 0): void {
+        const text = this.track(this.scene.add.text(x, HINT_Y, direction < 0 ? '⬆' : '⬇', ARROW).setOrigin(0.5).setAlpha(0));
+        this.scene.tweens.add({ targets: text, y: HINT_Y + direction * 140, alpha: { from: ALPHA, to: 0 }, duration: 520, delay, repeat: 1 });
+    }
+
+    private doubleTap(x: number): void {
+        [0, 180].forEach((delay) => this.pulse(x, HINT_Y, delay, 2));
+        [700, 880].forEach((delay) => this.pulse(x, HINT_Y, delay, 2));
+    }
+
+    private boss(x: number): void {
+        this.arrow(x, 1);
+        this.pulse(BOSS_BUTTON_CENTRE.x, BOSS_BUTTON_CENTRE.y, 380, 1);
+        this.pulse(BOSS_BUTTON_CENTRE.x, BOSS_BUTTON_CENTRE.y, 900, 1);
+    }
+
+    private pulse(x: number, y: number, delay: number, repeat: number): void {
+        const ring = this.track(this.scene.add.circle(x, y, 50).setStrokeStyle(10, 0xffffff, 1).setAlpha(0));
+        this.scene.tweens.add({ targets: ring, scale: { from: 0.6, to: 1.7 }, alpha: { from: 0.8, to: 0 }, duration: 320, delay, repeat: repeat - 1 });
+    }
+
+    private track<T extends GameObjects.GameObject & { setDepth(depth: number): T }>(part: T): T {
+        this.parts.push(part.setDepth(DEPTH));
+        return part;
+    }
+}
+
+/** Short centred banner ('JOGGING' / 'RUNNING') that pops and fades. */
+export function showBanner(scene: Scene, text: string): void {
+    const banner = scene.add
+        .text(GAME_WIDTH / 2, 470, text, { fontFamily: 'Arial Black, Arial', fontSize: '84px', color: '#ffd166' })
+        .setOrigin(0.5)
+        .setStroke('#0f0f1a', 12)
+        .setDepth(DEPTH)
+        .setScale(0.6);
+    scene.tweens.add({ targets: banner, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: banner, alpha: 0, delay: 1000, duration: 300, onComplete: () => banner.destroy() });
+}

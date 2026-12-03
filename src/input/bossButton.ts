@@ -8,8 +8,12 @@ const BOSS_BUTTON = {
     radius: 70,
     hitRadius: 90,
     color: 0xef476f,
-    depth: 1000,
+    /** Above guys passing in front of the player. */
+    depth: 8500,
 } as const;
+
+/** Centre of the BOSS button, for tutorial hints. */
+export const BOSS_BUTTON_CENTRE = { x: BOSS_BUTTON.x, y: BOSS_BUTTON.y } as const;
 
 /**
  * Draws the BOSS button. It is not a Phaser interactive object: NodInput checks contains()
@@ -41,6 +45,16 @@ export class BossButton {
     contains(x: number, y: number): boolean {
         if (!this.isVisible()) return false;
         return Math.hypot(x - BOSS_BUTTON.x, y - BOSS_BUTTON.y) <= BOSS_BUTTON.hitRadius;
+    }
+
+    /** Tutorial heartbeat while a hinted boss guy is on screen. */
+    setHeartbeat(on: boolean): void {
+        const targets = [this.circle, this.label];
+        this.scene.tweens.killTweensOf(targets);
+        this.circle.setScale(1);
+        this.label.setScale(1);
+        if (!on) return;
+        this.scene.tweens.add({ targets, scale: 1.18, duration: 140, yoyo: true, repeat: -1, repeatDelay: 520, ease: 'Quad.easeOut' });
     }
 
     /** Quick squash so the player feels the press. */

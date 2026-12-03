@@ -18,9 +18,14 @@ Tagline: Who leaked this to the ladies?
 ## Core loop
 - Each oncoming guy shows a visual cue (outfit, prop, icon) that tells
   you which rule applies to him.
-- When he reaches the EYE-CONTACT ZONE (~60% down the screen), the
-  DECISION WINDOW opens. Act before it closes.
-- The zone itself is invisible in normal play (shown only in the debug
+- The DECISION WINDOW opens as late as possible, between 60% and 45%
+  down the screen, so the window closes at depth 1.5 (just before the
+  group reaches the player). Act before it closes. Longer windows
+  (bigger groups) and faster speeds open it higher up.
+- If even opening at 45% doesn't leave enough walking time for the full
+  window, that window is shortened to close at depth 1.5 (never below
+  0.4s). The debug overlay shows when a window was shortened.
+- The opening band is invisible in normal play (shown only in the debug
   overlay). The window is signalled by EYE CONTACT, on the guy himself:
   - his eyes snap to look at the player,
   - a soft highlight ring appears under his feet,
@@ -38,6 +43,12 @@ Tagline: Who leaked this to the ladies?
 ## Lives: 3 sweat drops
 - Start each run with 3 sweat drops.
 - Wrong nod or missed window: lose 1 drop, combo resets.
+- Each guy costs at most 1 drop: a guy hit by a wrong action is not
+  also counted as missed when the window closes.
+- 2-drop cap: one encounter (a single guy or a whole group) costs at
+  most 2 drops in total, however many wrong or missed guys it has, so
+  a group can never take you from 3 drops to 0. A wrong or missed past
+  the cap still resets the combo and the streak.
 - 10 correct in a row: regain 1 drop (max 3).
 - 0 drops = SOCIAL DEATH.
 
@@ -104,7 +115,8 @@ Boss input (setBossEnabled), separate from visibility:
   window opens (not when he spawns).
 - The first 3 times each rule appears in a run, show a gesture hint: a
   big translucent arrow animating up or down, a double-tap pulse, or
-  arrow-down then a pulse on the BOSS button.
+  arrow-down then a pulse on the BOSS button. IGNORE rules (phone_call,
+  second_pass) have no hint. A group shows one hint per hinted guy.
 - During those tutorial encounters the BOSS button does a heartbeat
   pulse when a boss guy is on screen. After that it stays still, so the
   player has to read the cue.
@@ -127,13 +139,18 @@ encounter of its pro-tip card and its caption.
 ## Groups
 - Guys can walk side by side in groups of 2 or 3, any mix of types. A
   group has ONE shared decision window.
+- Guys walk straight at the player, centred on him: a single guy in
+  the centre lane, a pair either side of it, a trio left / centre /
+  right. Passing (below) gets them past.
 - The group's required actions are a multiset: one action per guy who
   needs a nod (friend + stranger + boss = {UP_NOD, DOWN_NOD, BOSS_NOD}).
   The player performs them in ANY order during the window.
 - Each resolved action is matched to an uncovered guy who needs that
   action, and that guy nods back immediately.
 - An action no uncovered guy needs is WRONG: lose 1 sweat drop, and the
-  nearest guy stares.
+  nearest guy stares (the first uncovered guy who hasn't cost a drop
+  yet). A BOSS tap with no boss in the group ('strayBoss') is wrong the
+  same way.
 - Each guy still uncovered when the window closes is MISSED: lose 1
   sweat drop each.
 - IGNORE guys (phone_call, second_pass) need no action.
@@ -147,7 +164,8 @@ encounter of its pro-tip card and its caption.
   not only after its NEW RULE card: one UP_NOD each is always correct
   anyway, so nobody is punished for not knowing the shortcut. Its card
   at encounter 35 is a pro tip: "All friends? One nod covers the whole
-  group."
+  group." For the 5 encounters after it, a group of 2+ is all friends
+  more often.
 - IGNORE guys: correctly letting one pass is a correct read. When the
   window closes he scores 100 x combo, raises the combo and counts
   toward the 10-in-a-row streak. He can't be missed. Nodding at him is
@@ -186,6 +204,12 @@ encounter of its pro-tip card and its caption.
 ## Staggered guys
 - STAGGERED (from encounter 25): two guys, one a few steps behind the
   other. Each has his own decision window; answer the front guy first.
+  Each counts as its own encounter. The back guy's window opens a short
+  gap (0.3s) after the front guy's closes, so windows never overlap.
+- Spacing: the next encounter spawns so that, at the current speed, its
+  window opens no earlier than the previous window's close + the gap.
+  If speed rises on the way, its window waits for that moment instead.
+  Only one decision window is ever open.
 - No side-by-side lanes with separate inputs: a side-by-side group
   shares one window (see Groups).
 
@@ -195,6 +219,16 @@ Some guys show two cues at once. Priority decides the answer:
 2. second_pass beats everything else
 3. otherwise the guy's main rule applies
 Example: a security guard on a call = IGNORE.
+In v1 the second cue is always the phone: anyone on a call = IGNORE.
+The priority list lives in nodRules.ts as data. Other combinations
+(e.g. a second_pass boss) are a possible later addition.
+
+## second_pass
+- Every guy has a random identity apart from his rule cue (skin tone,
+  hair, glasses or facial hair), so you can recognise him.
+- A second_pass guy copies the complete look (rule cue included) of one
+  of the last 5 guys you nodded at correctly. He only spawns once
+  someone has been nodded at this run.
 
 ## Pace phases
 | Encounters | Pace | Player look           | Oncoming guys |
@@ -208,6 +242,9 @@ Example: a security guard on a call = IGNORE.
 | Decision window        | 1.4s  | -0.1s         | 0.6s  |
 | Gap before next guy    | 1.0s  | -0.1s         | 0.3s  |
 
+A step happens at encounters 10, 20, 30... (level = floor(n / 10)).
+worldSpeed eases to its new value over about 1s.
+
 Group size (maxGroupSize, in the difficulty config): 1 at first, 2 from
 encounter 25, 3 from encounter 45. A group's window is the decision
 window above plus 0.3s per required action (see Groups).
@@ -218,6 +255,11 @@ New rule unlocked: pause and show a NEW RULE card
 The 'together' card (encounter 35) is a pro tip rather than a new
 rule: "All friends? One nod covers the whole group."
 For the next 5 encounters, the new rule appears more often.
+The rules there from encounter 1 (stranger, friend) get no card; the
+tutorial hints teach them. A card never interrupts an open window: its
+encounter waits until no window is open, then play pauses (world and
+game clock) until the card is tapped away. A phase banner due at the
+same encounter shows after the card.
 
 ## Scoring
 - Correct: +100 x current combo, then combo +1 (combo starts at x1,
@@ -243,10 +285,14 @@ Rank titles:
 
 ## Debug overlay
 - On with ?debug in the URL, in production builds too (for testing on
-  a phone). The backtick key ( ` ) toggles it on desktop.
-- Shows the eye-contact zone band, the encounter number, and a 'start
-  at encounter N' control with touch buttons (- / + in steps of 5, and
-  RESTART RUN). Runs start at N while the overlay is on.
+  a phone). The backtick ( ` ) or 0 key toggles it on desktop.
+- Shows the window-opening band (60% to 45% down) and the close depth,
+  the encounter number, pace, worldSpeed, the last window's length
+  (marked SHORTENED if it was cut), group size and maxGroupSize,
+  boss-waiting on/off and the unlocked rules.
+- A 'start at encounter N' control with touch buttons (- / + in steps
+  of 5, and RESTART RUN). Runs start at N while the overlay is on, with
+  that encounter's difficulty; rules unlocked before N need no card.
 - Touches on its panel never count as nods.
 
 ## Not in v1

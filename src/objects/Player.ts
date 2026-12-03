@@ -1,33 +1,59 @@
-import type { GameObjects, Scene } from 'phaser';
+import type { GameObjects, Scene, Time, Tweens } from 'phaser';
 import { GAME_CONFIG } from '../data/gameConfig';
 import { GAME_WIDTH } from '../scenes/sceneKeys';
-import type { NodDirection } from '../types';
+import { PLAYER_DEPTH } from '../systems/passing';
+import type { NodDirection, Pace } from '../types';
 import { TROUSERS } from './guyLooks';
 
 const SHIRT = 0xffd166;
 const HAIR = 0x3d2b1f;
 const NECK = 0xc68e50;
 const HEAD_Y = -268;
-const DEPTH = 5000;
+const GROUND_Y = GAME_CONFIG.view.playerGroundY;
+/** Walk cycle per pace: half-step time (ms), bob height and arm swing (degrees). */
+const CYCLE: Readonly<Record<Pace, { halfStep: number; bob: number; swing: number }>> = {
+    walk: { halfStep: 220, bob: 10, swing: 0 },
+    jog: { halfStep: 160, bob: 16, swing: 14 },
+    run: { halfStep: 115, bob: 22, swing: 26 },
+};
 
-/** Placeholder player seen from behind, fixed at bottom-centre. Bobs as he walks; never moves on screen. */
+/** Placeholder player seen from behind, fixed at bottom-centre. Never moves on screen. */
 export class Player {
     private readonly body: GameObjects.Container;
     private readonly head: GameObjects.Container;
+    private readonly arms: GameObjects.Rectangle[];
+    private readonly sweatband: GameObjects.Rectangle;
+    private walkTweens: Tweens.Tween[] = [];
+    private sweatTimer: Time.TimerEvent | null = null;
 
     constructor(private readonly scene: Scene) {
         const add = scene.add;
-        this.head = add.container(0, HEAD_Y, [add.rectangle(0, 30, 34, 30, NECK), add.circle(0, 0, 44, HAIR)]);
-        this.body = add.container(GAME_WIDTH / 2, GAME_CONFIG.view.playerGroundY, [
+        this.sweatband = add.rectangle(0, -8, 92, 14, 0xef476f).setVisible(false);
+        this.head = add.container(0, HEAD_Y, [add.rectangle(0, 30, 34, 30, NECK), add.circle(0, 0, 44, HAIR), this.sweatband]);
+        this.arms = [add.rectangle(-70, -219, 24, 108, SHIRT).setOrigin(0.5, 0), add.rectangle(70, -219, 24, 108, SHIRT).setOrigin(0.5, 0)];
+        this.body = add.container(GAME_WIDTH / 2, GROUND_Y, [
             add.rectangle(-22, -55, 34, 110, TROUSERS),
             add.rectangle(22, -55, 34, 110, TROUSERS),
+            ...this.arms,
             add.rectangle(0, -170, 116, 130, SHIRT),
-            add.rectangle(-70, -165, 24, 108, SHIRT),
-            add.rectangle(70, -165, 24, 108, SHIRT),
             this.head,
         ]);
-        this.body.setDepth(DEPTH);
-        this.startWalkCycle();
+        this.body.setDepth(PLAYER_DEPTH);
+        this.setPace('walk');
+    }
+
+    /** Walk, jog or run cycle. The sweatband appears at jog; sweat flies at run. */
+    setPace(pace: Pace): void {
+        this.stopWalking();
+        const cycle = CYCLE[pace];
+        const loop = { duration: cycle.halfStep, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' };
+        this.walkTweens = [this.scene.tweens.add({ targets: this.body, y: GROUND_Y - cycle.bob, ...loop })];
+        this.arms.forEach((arm, i) => {
+            arm.setAngle(i === 0 ? cycle.swing : -cycle.swing);
+            if (cycle.swing > 0) this.walkTweens.push(this.scene.tweens.add({ targets: arm, angle: i === 0 ? -cycle.swing : cycle.swing, ...loop, duration: cycle.halfStep * 2 }));
+        });
+        this.sweatband.setVisible(pace !== 'walk');
+        if (pace === 'run') this.sweatTimer = this.scene.time.addEvent({ delay: 280, loop: true, callback: () => this.flickSweat() });
     }
 
     /** Plays at once on nodStart, before the action resolves. Seen from behind the head tips back or dips. */
@@ -43,19 +69,29 @@ export class Player {
         this.scene.tweens.add({ targets: this.head, y: HEAD_Y + 16, duration: 70, yoyo: true, repeat: 1 });
     }
 
-    stopWalking(): void {
-        this.scene.tweens.killTweensOf(this.body);
+    /** Knocked sideways by a shoulder-bump (side: which way he is pushed). */
+    stagger(side: number): void {
+        this.scene.tweens.add({ targets: this.body, angle: 7 * side, duration: 90, yoyo: true, ease: 'Quad.easeOut' });
     }
 
-    private startWalkCycle(): void {
-        this.scene.tweens.add({
-            targets: this.body,
-            y: GAME_CONFIG.view.playerGroundY - 10,
-            duration: 220,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut',
-        });
+    /** Pause or resume the walk cycle (NEW RULE card). */
+    setPaused(paused: boolean): void {
+        this.walkTweens.forEach((tween) => (paused ? tween.pause() : tween.resume()));
+        if (this.sweatTimer) this.sweatTimer.paused = paused;
+    }
+
+    stopWalking(): void {
+        this.walkTweens.forEach((tween) => tween.remove());
+        this.walkTweens = [];
+        this.sweatTimer?.remove();
+        this.sweatTimer = null;
+    }
+
+    private flickSweat(): void {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const x = this.body.x + side * 40;
+        const drop = this.scene.add.text(x, this.body.y + HEAD_Y - 10, '💧', { fontSize: '22px' }).setOrigin(0.5).setDepth(PLAYER_DEPTH + 1);
+        this.scene.tweens.add({ targets: drop, x: x + side * 50, y: drop.y + 40, alpha: 0, duration: 450, onComplete: () => drop.destroy() });
     }
 
     private resetHead(): void {

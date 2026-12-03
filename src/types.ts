@@ -16,16 +16,26 @@ export type NodRuleId =
     | 'together'
     | 'second_pass';
 
+/** Tutorial gesture hint shown at the eye-contact moment. */
+export type HintKind = 'swipe_up' | 'swipe_down' | 'double_tap' | 'boss';
+
+/** Pace phase: walk (1-19), jog (20-39), run (40+). */
+export type Pace = 'walk' | 'jog' | 'run';
+
 export interface NodRule {
     id: NodRuleId;
     /** Who the guy is, as shown on the NEW RULE card. */
     who: string;
     /** Placeholder visual cue that tells the player which rule applies. */
     cue: string;
+    /** The gesture, as shown on the NEW RULE card. */
+    gesture: string;
     correct: ExpectedAction;
     wrongCaption: string;
-    /** Encounter number at which this rule starts appearing. */
+    /** Encounter number at which this rule starts appearing (its NEW RULE card shows then, if > 1). */
     unlocksAt: number;
-    /** True when exactly one nod is correct and a second nod is wrong (the 'together' rule). */
-    oneNodOnly?: boolean;
+    /** Tutorial hint for his first appearances in a run. None for IGNORE rules. */
+    hint?: HintKind;
+    /** A pro tip rather than a new rule: its card shows this text (the 'together' rule). */
+    proTip?: string;
 }

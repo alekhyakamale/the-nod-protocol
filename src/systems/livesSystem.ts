@@ -2,10 +2,14 @@ import { GAME_CONFIG } from '../data/gameConfig';
 
 type LivesConfig = typeof GAME_CONFIG.lives;
 
-/** Sweat drops. Lose one per wrong action or missed guy; win one back after a streak of correct reads. */
+/**
+ * Sweat drops. Lose one per wrong action or missed guy, at most maxDropsPerEncounter per encounter
+ * (so a group can never take you from 3 to 0); win one back after a streak of correct reads.
+ */
 export class LivesSystem {
     private drops: number;
     private streak = 0;
+    private readonly lostPerEncounter = new Map<number, number>();
 
     constructor(private readonly config: LivesConfig = GAME_CONFIG.lives) {
         this.drops = config.start;
@@ -19,9 +23,18 @@ export class LivesSystem {
         return this.drops <= 0;
     }
 
-    /** Lose one drop and reset the streak. */
-    loseOne(): void {
+    /** Lose one drop for this encounter (unless it has hit its cap) and reset the streak. Returns true if a drop was lost. */
+    loseOne(encounter: number): boolean {
+        this.streak = 0;
+        const lost = this.lostPerEncounter.get(encounter) ?? 0;
+        if (lost >= this.config.maxDropsPerEncounter) return false;
+        this.lostPerEncounter.set(encounter, lost + 1);
         this.drops = Math.max(0, this.drops - 1);
+        return true;
+    }
+
+    /** A wrong or missed that costs no drop still resets the streak. */
+    breakStreak(): void {
         this.streak = 0;
     }
 

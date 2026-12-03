@@ -3,9 +3,11 @@ import { DecisionWindow } from './decisionWindow';
 import type { GuyRequirement } from './judge';
 
 const STRANGER: GuyRequirement = { ruleId: 'stranger', action: 'DOWN_NOD' };
+const FRIEND: GuyRequirement = { ruleId: 'friend', action: 'UP_NOD' };
 const PHONE: GuyRequirement = { ruleId: 'phone_call', action: 'IGNORE' };
 const TIMES = { opensAt: 1000, closesAt: 2400 };
 const SETTLE = 500;
+const WRONG = { kind: 'wrong', costsDrop: true, stray: false } as const;
 
 describe('DecisionWindow', () => {
     it('reports a covered guy as soon as his nod resolves', () => {
@@ -14,10 +16,36 @@ describe('DecisionWindow', () => {
         expect(window.tryFinish(2401, 0)).toEqual([]);
     });
 
-    it('reports a wrong nod once, and the guy as missed at close', () => {
+    it('a guy hit by a wrong nod costs 1 drop, not 2: he is not also missed', () => {
         const window = new DecisionWindow([STRANGER], TIMES, SETTLE);
-        expect(window.addNod('UP_NOD', 1200)).toEqual([{ kind: 'wrong', guy: 0 }]);
-        expect(window.tryFinish(2401, 0)).toEqual([{ kind: 'missed', guy: 0 }]);
+        expect(window.addNod('UP_NOD', 1200)).toEqual([{ ...WRONG, guy: 0 }]);
+        expect(window.tryFinish(2401, 0)).toEqual([]);
+    });
+
+    it('a second wrong nod at the same single guy costs nothing more', () => {
+        const window = new DecisionWindow([STRANGER], TIMES, SETTLE);
+        window.addNod('UP_NOD', 1200);
+        expect(window.addNod('DOUBLE_NOD', 1300)).toEqual([{ kind: 'wrong', guy: 0, costsDrop: false, stray: false }]);
+    });
+
+    it('in a group, a wrong nod lands on an uncovered guy; the others are still missed', () => {
+        const window = new DecisionWindow([STRANGER, FRIEND, STRANGER], TIMES, SETTLE);
+        expect(window.addNod('DOUBLE_NOD', 1200)).toEqual([{ ...WRONG, guy: 0 }]);
+        expect(window.tryFinish(2401, 0)).toEqual([
+            { kind: 'missed', guy: 1 },
+            { kind: 'missed', guy: 2 },
+        ]);
+    });
+
+    it('a stray BOSS tap is wrong, with the stray flag, and spoils letting an IGNORE guy pass', () => {
+        const window = new DecisionWindow([PHONE], TIMES, SETTLE);
+        expect(window.addStray(1500)).toEqual([{ kind: 'wrong', guy: 0, costsDrop: true, stray: true }]);
+        expect(window.tryFinish(2401, 0)).toEqual([]);
+    });
+
+    it('a stray tap outside the window is ignored', () => {
+        const window = new DecisionWindow([STRANGER], TIMES, SETTLE);
+        expect(window.addStray(2500)).toEqual([]);
     });
 
     it('does not finish before the window closes', () => {

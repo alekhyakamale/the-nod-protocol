@@ -1,13 +1,24 @@
 import type { GameObjects, Scene } from 'phaser';
-import type { NodRule } from '../types';
+import { GAME_CONFIG } from '../data/gameConfig';
+import type { SpawnedGuy } from '../systems/encounterSpawner';
+import { laneAt, type PassPlan } from '../systems/passing';
+import type { NodRule, Pace } from '../types';
+import { buildBadge, buildBody, buildHead, HEAD_Y } from './guyBody';
 import { GuyFace } from './guyFace';
-import { GUY_LOOKS, SKIN, TROUSERS, type GuyLook } from './guyLooks';
+import { GUY_LOOKS, type GuyAppearance } from './guyLooks';
 
-const TEXT = { fontFamily: 'Arial Black, Arial' };
-/** Pixel height of a guy at the player's depth (scale 1). */
-export const GUY_HEIGHT = 300;
-const HEAD_Y = -262;
 const RING_COLOR = 0xffe08a;
+/** Bob period (ms) and height per pace: guys walk, jog or run toward you, matching the phase. */
+const BOB: Readonly<Record<Pace, { period: number; height: number }>> = {
+    walk: { period: 160, height: 8 },
+    jog: { period: 115, height: 12 },
+    run: { period: 85, height: 16 },
+};
+
+interface Passing extends PassPlan {
+    startX: number;
+    startZ: number;
+}
 
 /**
  * Placeholder oncoming guy, facing the camera. Drawn at scale 1 with his feet at (0, 0);
@@ -16,26 +27,37 @@ const RING_COLOR = 0xffe08a;
  */
 export class Guy {
     readonly container: GameObjects.Container;
+    /** The rule that decides his action (after cue priority). */
+    readonly rule: NodRule;
+    readonly appearance: GuyAppearance;
+    /** Current world x. Changes only while he parts around the player. */
+    laneX: number;
     private readonly head: GameObjects.Container;
     private readonly face: GuyFace;
     private readonly ring: GameObjects.Ellipse;
+    private readonly turn = { scaleX: 1 };
+    private passing: Passing | null = null;
     private stopped = false;
     private gone = false;
+    private bumped = false;
     /** Hit by a wrong nod: he keeps staring at the player until he has walked past. */
     private eyesLocked = false;
 
     constructor(
         private readonly scene: Scene,
-        readonly rule: NodRule,
+        spawned: SpawnedGuy,
         public z: number,
-        readonly laneX: number,
     ) {
-        const look = GUY_LOOKS[rule.id];
-        this.face = new GuyFace(scene, Math.sign(-laneX));
-        this.head = this.buildHead(look);
-        this.ring = this.buildRing();
-        this.container = scene.add.container(0, 0, [this.ring, ...this.buildBody(look), this.head]);
-        this.addCue(look);
+        this.rule = spawned.rule;
+        this.appearance = spawned.appearance;
+        this.laneX = spawned.laneX;
+        const look = GUY_LOOKS[spawned.appearance.lookRule];
+        const { identity, onPhone } = spawned.appearance;
+        this.face = new GuyFace(scene, Math.sign(-spawned.laneX));
+        this.head = buildHead(scene, look, identity, onPhone, this.face.parts);
+        this.ring = scene.add.ellipse(0, 0, 190, 54, RING_COLOR, 0.3).setStrokeStyle(5, RING_COLOR, 0.85).setVisible(false);
+        const badge = buildBadge(scene, look);
+        this.container = scene.add.container(0, 0, [this.ring, ...buildBody(scene, look, onPhone), this.head, ...(badge ? [badge] : [])]);
     }
 
     /** False once he has stopped to stare: then only the sidewalk carries him. */
@@ -43,9 +65,37 @@ export class Guy {
         return !this.stopped;
     }
 
-    place(x: number, y: number, scale: number, depth: number, alpha: number): void {
-        const bob = this.stopped ? 0 : Math.abs(Math.sin(this.scene.time.now / 160)) * -8 * scale;
-        this.container.setPosition(x, y + bob).setScale(scale).setDepth(depth).setAlpha(alpha);
+    get isStaring(): boolean {
+        return this.eyesLocked;
+    }
+
+    /** True once he has walked behind the camera and been destroyed. */
+    get isGone(): boolean {
+        return this.gone;
+    }
+
+    /** A bumping guy, level with the player, who hasn't bumped yet. Marks the bump as done. */
+    takeBump(): boolean {
+        if (!this.passing?.bump || this.bumped || this.z > GAME_CONFIG.passing.bumpAtZ) return false;
+        this.bumped = true;
+        return true;
+    }
+
+    place(x: number, y: number, scale: number, depth: number, alpha: number, pace: Pace): void {
+        const bob = BOB[pace];
+        const lift = this.stopped ? 0 : Math.abs(Math.sin(this.scene.time.now / bob.period)) * -bob.height * scale;
+        this.container.setPosition(x, y + lift).setScale(scale * this.turn.scaleX, scale).setDepth(depth).setAlpha(alpha);
+    }
+
+    /** Moves his lane while parting; called by the scroller before placing him. */
+    updateLane(): void {
+        if (this.passing) this.laneX = laneAt(this.passing.startX, this.passing.targetX, this.passing.startZ, this.z);
+    }
+
+    /** His window closed: part around the player as planned. */
+    startPassing(plan: PassPlan): void {
+        this.passing = { ...plan, startX: this.laneX, startZ: this.z };
+        if (plan.sidestep) this.scene.tweens.add({ targets: this.turn, scaleX: 0.72, duration: 160, yoyo: true, hold: 260 });
     }
 
     /** Top of his head in screen space, for popups and the timer bar. */
@@ -84,57 +134,9 @@ export class Guy {
         this.face.lookAtPlayer();
     }
 
-    /** True once he has walked behind the camera and been destroyed. */
-    get isGone(): boolean {
-        return this.gone;
-    }
-
     destroy(): void {
         this.gone = true;
-        this.scene.tweens.killTweensOf([this.head, ...this.container.list]);
+        this.scene.tweens.killTweensOf([this.head, this.turn, ...this.container.list]);
         this.container.destroy();
-    }
-
-    private buildHead(look: GuyLook): GameObjects.Container {
-        const parts: GameObjects.GameObject[] = [this.scene.add.circle(0, 0, 40, SKIN)];
-        if (look.cap !== undefined) parts.push(this.scene.add.rectangle(0, -30, 92, 26, look.cap));
-        parts.push(...this.face.parts);
-        return this.scene.add.container(0, HEAD_Y, parts);
-    }
-
-    /** Soft highlight under his feet, hidden until his window opens. */
-    private buildRing(): GameObjects.Ellipse {
-        return this.scene.add
-            .ellipse(0, 0, 190, 54, RING_COLOR, 0.3)
-            .setStrokeStyle(5, RING_COLOR, 0.85)
-            .setVisible(false);
-    }
-
-    private buildBody(look: GuyLook): GameObjects.GameObject[] {
-        const add = this.scene.add;
-        const parts: GameObjects.GameObject[] = [
-            add.rectangle(-20, -55, 30, 110, TROUSERS),
-            add.rectangle(20, -55, 30, 110, TROUSERS),
-            add.rectangle(0, -165, 100, 120, look.shirt),
-            add.rectangle(-62, -160, 22, 100, look.shirt),
-        ];
-        parts.push(look.waves ? this.wavingArm(look.shirt) : add.rectangle(62, -160, 22, 100, look.shirt));
-        if (look.prop) parts.push(add.text(0, -170, look.prop, { fontSize: '52px' }).setOrigin(0.5));
-        return parts;
-    }
-
-    private wavingArm(shirt: number): GameObjects.Rectangle {
-        const arm = this.scene.add.rectangle(60, -215, 22, 100, shirt).setOrigin(0.5, 1).setAngle(150);
-        this.scene.tweens.add({ targets: arm, angle: 190, duration: 260, yoyo: true, repeat: -1 });
-        return arm;
-    }
-
-    private addCue(look: GuyLook): void {
-        if (!look.badge) return;
-        const badge = this.scene.add
-            .text(0, HEAD_Y - 95, look.badge.text, { ...TEXT, fontSize: '96px', color: look.badge.color })
-            .setOrigin(0.5)
-            .setStroke('#0f0f1a', 10);
-        this.container.add(badge);
     }
 }

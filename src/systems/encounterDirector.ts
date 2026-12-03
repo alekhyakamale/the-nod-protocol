@@ -1,45 +1,54 @@
 import type { Scene } from 'phaser';
 import { playSound } from '../audio/sounds';
 import { GAME_CONFIG } from '../data/gameConfig';
+import { MISSED_CAPTION, STRAY_BOSS_CAPTION } from '../data/nodRules';
 import { Guy } from '../objects/Guy';
 import { TimerBar } from '../objects/feedback';
+import type { GuyAppearance } from '../objects/guyLooks';
 import type { NodAction, NodRule } from '../types';
-import { DecisionWindow, type WindowOutcome } from './decisionWindow';
-import { EncounterSpawner, requirementsOf, type EncounterGroup } from './encounterSpawner';
-import { depthAtScreenY } from './projection';
+import type { WindowOutcome } from './decisionWindow';
+import { EncounterSpawner, type EncounterGroup } from './encounterSpawner';
+import { EncounterTimeline } from './encounterTimeline';
+import { LiveGroup } from './liveGroup';
+import { cardsAt } from './unlocks';
+import { approachSpeed, openDepth } from './windowDepth';
 import type { WorldScroller } from './worldScroller';
 
-interface LiveGroup {
-    group: EncounterGroup;
-    guys: Guy[];
-    window: DecisionWindow | null;
-    /** Eye contact (eyes, ring) has ended because the window closed. */
-    contactEnded: boolean;
+/** What the director tells the scene. guy is null if he has already walked off screen. */
+export interface DirectorEvents {
+    outcome(outcome: WindowOutcome, guy: Guy | null, caption: string, encounter: number): void;
+    spawned(group: EncounterGroup, guys: readonly Guy[]): void;
+    windowOpened(guys: readonly Guy[]): void;
+    windowClosed(guys: readonly Guy[]): void;
+    /** Play is paused: show these cards, then call resume. */
+    cardsDue(cards: readonly NodRule[], resume: () => void): void;
+    bump(guy: Guy): void;
 }
 
-/** guy is null if he has already walked off screen; the outcome still counts. */
-export type OutcomeListener = (outcome: WindowOutcome, rule: NodRule, guy: Guy | null) => void;
-
-const ZONE_Z = depthAtScreenY(GAME_CONFIG.view.eyeZoneY);
-const GROUP_SPREAD_X = 0.3;
+export interface DirectorDebugInfo {
+    encounter: number;
+    groupSize: number;
+    windowSeconds: number;
+    shortened: boolean;
+}
 
 /**
- * Runs encounters: spawns a group every (window + gap) seconds so windows never overlap,
- * opens a group's decision window when it reaches the eye-contact zone, feeds it resolved
- * nods, and reports each outcome. Windows run on the game clock; nod times are converted to it.
+ * Runs encounters on the game clock: spawns groups when the timeline says (so only one window
+ * is ever open), holds a spawn for its NEW RULE card, opens each group's window at its opening
+ * depth, routes nods by when they started, and reports outcomes. Parting is planned per group.
  */
 export class EncounterDirector {
     private readonly spawner: EncounterSpawner;
+    private readonly timeline = new EncounterTimeline();
     private readonly timerBar: TimerBar;
+    private readonly memory: GuyAppearance[] = [];
     private groups: LiveGroup[] = [];
-    private secondsToNextSpawn = 0;
-    /** nodStarts whose nod hasn't resolved yet. */
+    private upcoming: EncounterGroup;
+    private lastSpawned = 0;
+    private lastOpened: LiveGroup | null = null;
     private pendingStarts = 0;
     private running = true;
-    /**
-     * Game clock in ms: advances only with simulated frames, so a backgrounded app or a hitch
-     * pauses decision windows instead of letting them expire unseen.
-     */
+    private paused = false;
     private gameTime = 0;
     /** performance.now() minus gameTime at the last frame, to map nod times onto the game clock. */
     private clockOffset = 0;
@@ -48,58 +57,71 @@ export class EncounterDirector {
     constructor(
         private readonly scene: Scene,
         private readonly scroller: WorldScroller,
-        private readonly onOutcome: OutcomeListener,
-        firstEncounter = 1,
+        private readonly events: DirectorEvents,
+        private readonly firstEncounter = 1,
     ) {
-        this.spawner = new EncounterSpawner(Math.random, GAME_CONFIG.spawn, firstEncounter);
+        this.spawner = new EncounterSpawner(Math.random, firstEncounter);
+        this.upcoming = this.spawner.next(this.memory);
         this.timerBar = new TimerBar(scene);
+    }
+
+    get isPaused(): boolean {
+        return this.paused;
     }
 
     /** Number of the most recently spawned encounter (0 before the first). */
     get encounterCount(): number {
-        return this.spawner.encounterCount;
+        return this.lastSpawned;
+    }
+
+    /** Boss input is on only while the open window's group has a boss-type guy. */
+    get bossWaiting(): boolean {
+        return this.groups.some((live) => live.hasBoss && live.window?.isOpenAt(this.gameTime));
+    }
+
+    get debugInfo(): DirectorDebugInfo {
+        const live = this.lastOpened;
+        return { encounter: this.lastSpawned, groupSize: live?.guys.length ?? 0, windowSeconds: live?.window ? (live.window.times.closesAt - live.window.times.opensAt) / 1000 : 0, shortened: live?.shortened ?? false };
     }
 
     /** deltaSeconds is the (clamped) simulated step; realNow is performance.now(). */
     update(deltaSeconds: number, realNow: number): void {
-        if (!this.running) return;
+        if (!this.running || this.paused) return;
         this.lastStepMs = deltaSeconds * 1000;
         this.gameTime += this.lastStepMs;
         this.clockOffset = realNow - this.gameTime;
-        this.spawnWhenDue(deltaSeconds);
-        this.openWindows(this.gameTime);
-        this.finishWindows(this.gameTime);
-        this.endEyeContact(this.gameTime);
-        this.showTimer(this.gameTime);
+        const now = this.gameTime;
+        this.spawnWhenDue(now);
+        this.openWindows(now);
+        this.finishWindows(now);
+        this.endContact(now);
+        this.checkBumps();
+        this.showTimer(now);
     }
 
     handleNodStart(): void {
         this.pendingStarts += 1;
     }
 
-    /** A resolved nod. With no window open it only animates (handled by the scene). */
+    /** A resolved nod, judged by the window its nodStart fell in. With none, it only animates. */
     handleNod(action: NodAction, startedAt: number): void {
         if (action !== 'DOUBLE_NOD') this.pendingStarts = Math.max(0, this.pendingStarts - 1);
-        const live = this.openGroup();
-        if (!live?.window || !this.running) return;
-        this.report(live, live.window.addNod(action, this.toGameTime(startedAt)));
+        const at = this.toGameTime(startedAt);
+        const live = this.groupAt(at);
+        if (live?.window && this.running) this.report(live, live.window.addNod(action, at));
     }
 
-    /** Maps a performance.now() time onto the game clock (never more than one frame ahead). */
-    private toGameTime(realTime: number): number {
-        return Math.min(realTime - this.clockOffset, this.gameTime + this.lastStepMs);
+    /** A BOSS tap with boss input off: wrong if it lands in an open window, else ignored. */
+    handleStrayBoss(time: number): void {
+        const at = this.toGameTime(time);
+        const live = this.groupAt(at);
+        if (live?.window && this.running) this.report(live, live.window.addStray(at));
     }
 
     /** Destroy guys the scroller says have gone behind the camera. */
     removePassed(guys: readonly Guy[]): void {
         guys.forEach((guy) => guy.destroy());
-        this.groups = this.groups.filter((live) => !this.isOver(live));
-    }
-
-    /** All its guys have passed and its window (if it opened) is finished. */
-    private isOver(live: LiveGroup): boolean {
-        const windowDone = !live.window || live.window.finished;
-        return windowDone && live.guys.every((guy) => guy.isGone);
+        this.groups = this.groups.filter((live) => !live.isOver);
     }
 
     stop(): void {
@@ -107,35 +129,58 @@ export class EncounterDirector {
         this.timerBar.hide();
     }
 
-    private spawnWhenDue(deltaSeconds: number): void {
-        this.secondsToNextSpawn -= deltaSeconds;
-        if (this.secondsToNextSpawn > 0) return;
-        const group = this.spawner.next();
-        const guys = group.rules.map((rule, i) => {
-            const offset = (i - (group.rules.length - 1) / 2) * GROUP_SPREAD_X;
-            return new Guy(this.scene, rule, GAME_CONFIG.view.farZ, GAME_CONFIG.view.guyLaneX + offset);
-        });
+    private toGameTime(realTime: number): number {
+        return Math.min(realTime - this.clockOffset, this.gameTime + this.lastStepMs);
+    }
+
+    private groupAt(at: number): LiveGroup | undefined {
+        return this.groups.find((live) => live.window && !live.window.finished && live.window.contains(at));
+    }
+
+    private travelMs(group: EncounterGroup): number {
+        const speed = this.scroller.worldSpeed;
+        return ((GAME_CONFIG.view.farZ - openDepth(group.windowSeconds, speed)) / approachSpeed(speed)) * 1000;
+    }
+
+    private spawnWhenDue(now: number): void {
+        const group = this.upcoming;
+        const travel = this.travelMs(group);
+        if (!this.timeline.spawnDue(now, travel, group.gapBefore * 1000)) return;
+        const cards = cardsAt(group.number, this.firstEncounter);
+        if (cards.length > 0 && !this.cardsShown.has(group.number)) {
+            if (this.groups.some((live) => live.window?.isOpenAt(now))) return; // never interrupt a window
+            this.paused = true;
+            this.timerBar.hide();
+            this.events.cardsDue(cards, () => {
+                this.cardsShown.add(group.number);
+                this.paused = false;
+            });
+            return;
+        }
+        this.spawn(group, now, travel);
+    }
+
+    private readonly cardsShown = new Set<number>();
+
+    private spawn(group: EncounterGroup, now: number, travel: number): void {
+        const guys = group.guys.map((spawned) => new Guy(this.scene, spawned, GAME_CONFIG.view.farZ));
         guys.forEach((guy) => this.scroller.addGuy(guy));
-        this.groups.push({ group, guys, window: null, contactEnded: false });
-        this.secondsToNextSpawn = this.spawner.spacingSeconds(group);
+        this.groups.push(new LiveGroup(group, guys));
+        this.timeline.spawned(group.number, now, travel, group.windowSeconds * 1000, group.gapBefore * 1000);
+        this.lastSpawned = group.number;
+        this.events.spawned(group, guys);
+        this.upcoming = this.spawner.next(this.memory);
     }
 
     private openWindows(now: number): void {
+        const speed = this.scroller.worldSpeed;
         for (const live of this.groups) {
-            if (live.window || (live.guys[0]?.z ?? Infinity) > ZONE_Z) continue;
-            const times = { opensAt: now, closesAt: now + live.group.windowSeconds * 1000 };
-            live.window = new DecisionWindow(requirementsOf(live.group), times, GAME_CONFIG.window.settleMaxMs);
-            live.guys.forEach((guy) => guy.startEyeContact());
+            if (live.window || live.z > openDepth(live.group.windowSeconds, speed)) continue;
+            if (!this.timeline.canOpen(live.number, now)) continue;
+            this.timeline.opened(live.number, live.open(now, speed));
+            this.lastOpened = live;
             playSound('eye_contact');
-        }
-    }
-
-    /** At closesAt (when the timer bar hides) every guy in the group drops eye contact, once. */
-    private endEyeContact(now: number): void {
-        for (const live of this.groups) {
-            if (!live.window || live.contactEnded || now < live.window.times.closesAt) continue;
-            live.contactEnded = true;
-            live.guys.filter((guy) => !guy.isGone).forEach((guy) => guy.endEyeContact());
+            this.events.windowOpened(live.guys);
         }
     }
 
@@ -146,27 +191,43 @@ export class EncounterDirector {
         }
     }
 
-    /** The group whose window is open (or still settling). Only ever one. */
-    private openGroup(): LiveGroup | undefined {
-        return this.groups.find((live) => live.window && !live.window.finished);
+    private endContact(now: number): void {
+        for (const live of this.groups) if (live.tryEndContact(now, Math.random)) this.events.windowClosed(live.guys);
+    }
+
+    private checkBumps(): void {
+        for (const live of this.groups) for (const guy of live.guys) if (!guy.isGone && guy.takeBump()) this.events.bump(guy);
     }
 
     private showTimer(now: number): void {
-        const live = this.openGroup();
-        const front = live?.guys[0];
-        if (!live?.window || !front || now > live.window.times.closesAt) {
+        const live = this.groups.find((g) => g.window?.isOpenAt(now));
+        const anchor = live?.anchor;
+        if (!live?.window || !anchor || anchor.isGone) {
             this.timerBar.hide();
             return;
         }
-        const top = front.headTop();
+        const top = anchor.headTop();
         this.timerBar.show(top.x, top.y - 30, live.window.remainingFraction(now));
     }
 
     private report(live: LiveGroup, outcomes: readonly WindowOutcome[]): void {
         for (const outcome of outcomes) {
-            const rule = live.group.rules[outcome.guy];
             const guy = live.guys[outcome.guy];
-            if (rule && this.running) this.onOutcome(outcome, rule, guy && !guy.isGone ? guy : null);
+            if (!guy || !this.running) continue;
+            if (outcome.kind === 'correct' && guy.rule.correct !== 'IGNORE') this.remember(guy);
+            this.events.outcome(outcome, guy.isGone ? null : guy, captionFor(outcome, guy.rule), live.number);
         }
     }
+
+    /** Guys the player nodded at, for second_pass to copy. */
+    private remember(guy: Guy): void {
+        this.memory.push(guy.appearance);
+        if (this.memory.length > GAME_CONFIG.spawn.secondPassMemory) this.memory.shift();
+    }
+}
+
+function captionFor(outcome: WindowOutcome, rule: NodRule): string {
+    if (outcome.kind === 'correct') return GAME_CONFIG.feedback.correctCaption;
+    if (outcome.kind === 'missed') return MISSED_CAPTION;
+    return outcome.stray ? STRAY_BOSS_CAPTION : rule.wrongCaption;
 }

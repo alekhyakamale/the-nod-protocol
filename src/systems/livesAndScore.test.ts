@@ -24,18 +24,36 @@ describe('LivesSystem', () => {
     it('starts with 3 and dies at 0', () => {
         const lives = new LivesSystem();
         expect(lives.lives).toBe(3);
-        lives.loseOne();
-        lives.loseOne();
+        lives.loseOne(1);
+        lives.loseOne(2);
         expect(lives.isDead).toBe(false);
-        lives.loseOne();
+        lives.loseOne(3);
         expect(lives.isDead).toBe(true);
-        lives.loseOne();
+        lives.loseOne(4);
         expect(lives.lives).toBe(0);
+    });
+
+    it('one encounter costs at most 2 drops, so a group never takes you from 3 to 0', () => {
+        const lives = new LivesSystem();
+        expect([lives.loseOne(7), lives.loseOne(7), lives.loseOne(7)]).toEqual([true, true, false]);
+        expect(lives.lives).toBe(1);
+        expect(lives.isDead).toBe(false);
+        expect(lives.loseOne(8)).toBe(true);
+        expect(lives.isDead).toBe(true);
+    });
+
+    it('a capped loss still resets the streak', () => {
+        const lives = new LivesSystem();
+        lives.loseOne(1);
+        lives.loseOne(1);
+        Array.from({ length: 9 }, () => lives.recordCorrect());
+        lives.loseOne(1);
+        expect(lives.recordCorrect()).toBe(false);
     });
 
     it('wins back a drop after 10 correct in a row, never above 3', () => {
         const lives = new LivesSystem();
-        lives.loseOne();
+        lives.loseOne(1);
         const regained = Array.from({ length: 10 }, () => lives.recordCorrect());
         expect(regained.filter(Boolean)).toHaveLength(1);
         expect(regained[9]).toBe(true);
@@ -46,9 +64,9 @@ describe('LivesSystem', () => {
 
     it('a loss resets the streak', () => {
         const lives = new LivesSystem();
-        lives.loseOne();
+        lives.loseOne(1);
         Array.from({ length: 9 }, () => lives.recordCorrect());
-        lives.loseOne();
+        lives.loseOne(1);
         expect(lives.recordCorrect()).toBe(false);
         expect(lives.lives).toBe(1);
     });
